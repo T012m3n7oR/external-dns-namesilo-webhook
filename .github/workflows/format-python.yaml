@@ -1,0 +1,67 @@
+name: Python format
+
+on:
+  pull_request:
+    paths:
+      - "**/*.py"
+      - ".github/actions/setup-ci-python/action.yml"
+      - "tools/requirements-ci.txt"
+      - ".github/workflows/format-python.yaml"
+  push:
+    branches:
+      - main
+      - 'renovate/**'
+    paths:
+      - "**/*.py"
+      - ".github/actions/setup-ci-python/action.yml"
+      - "tools/requirements-ci.txt"
+      - ".github/workflows/format-python.yaml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && github.run_id) || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: external-dns-namesilo-webhook
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up cached CI Python
+        uses: ./.github/actions/setup-ci-python
+        with:
+          requirements: tools/requirements-ci.txt
+
+      - name: Install Ruff
+        env:
+          RUFF_VERSION: 0.17.6 # renovate: datasource=github-releases depName=astral-sh/ruff
+        run: |
+          set -euo pipefail
+          tool_bin="$RUNNER_TEMP/bin"
+          mkdir -p "$tool_bin"
+          export PATH="$tool_bin:$PATH"
+          echo "$tool_bin" >> "$GITHUB_PATH"
+          archive="$tool_bin/ruff.tar.gz"
+          curl --fail --silent --show-error --location \
+            --output "$archive" \
+            "https://github.com/astral-sh/ruff/releases/download/${RUFF_VERSION}/ruff-x86_64-unknown-linux-gnu.tar.gz"
+          tar -xzf "$archive" -C "$tool_bin" --strip-components=1 \
+            "ruff-x86_64-unknown-linux-gnu/ruff"
+          ruff --version
+
+      - name: Check Python formatting and lint
+        run: |
+          set -euo pipefail
+          mapfile -d '' files < <(git ls-files -z '*.py')
+          if ((${#files[@]} == 0)); then
+            echo "No Python files found"
+            exit 0
+          fi
+          ruff check "${files[@]}"
+          ruff format --check "${files[@]}"
+          echo "Validated ${#files[@]} Python files"

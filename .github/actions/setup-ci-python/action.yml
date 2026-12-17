@@ -1,0 +1,30 @@
+name: Set up cached CI Python
+description: Restore the CI Python tool cache, set up Python, and install pinned dependencies
+inputs:
+  python-version:
+    description: Python version to install and cache
+    required: false
+    default: "3.15"
+  requirements:
+    description: Requirements file to install and use as the pip cache key
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Restore Python tool cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.tool_cache }}/Python
+        key: ${{ runner.os }}-${{ runner.arch }}-python-${{ inputs.python-version }}
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: ${{ inputs.python-version }}
+        cache: pip
+        cache-dependency-path: ${{ inputs.requirements }}
+    - name: Install pinned CI Python dependencies
+      shell: bash
+      run: python -m pip install --user -r "${{ inputs.requirements }}"
+    - name: Add user-installed Python scripts to PATH
+      shell: bash
+      run: echo "$(python -m site --user-base)/bin" >> "$GITHUB_PATH"

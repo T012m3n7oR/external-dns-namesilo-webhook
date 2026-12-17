@@ -1,0 +1,44 @@
+name: JSON format
+
+on:
+  pull_request:
+    paths:
+      - "**/*.json"
+      - ".gitattributes"
+      - ".github/workflows/format-json.yaml"
+  push:
+    branches:
+      - main
+      - 'renovate/**'
+    paths:
+      - "**/*.json"
+      - ".gitattributes"
+      - ".github/workflows/format-json.yaml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && github.run_id) || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  json:
+    runs-on: external-dns-namesilo-webhook
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Validate JSON configuration
+        run: |
+          set -euo pipefail
+          mapfile -d '' files < <(git ls-files -z '*.json')
+          for file in "${files[@]}"; do
+            jq empty "$file"
+            if ! diff -u "$file" <(jq . "$file"); then
+              echo "JSON formatting mismatch: $file" >&2
+              exit 1
+            fi
+          done
+          echo "Validated and formatted ${#files[@]} JSON files"
