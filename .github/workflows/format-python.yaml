@@ -39,7 +39,7 @@ jobs:
 
       - name: Install Ruff
         env:
-          RUFF_VERSION: 0.17.6 # renovate: datasource=github-releases depName=astral-sh/ruff
+          RUFF_VERSION: 0.17.7 # renovate: datasource=github-releases depName=astral-sh/ruff
         run: |
           set -euo pipefail
           tool_bin="$RUNNER_TEMP/bin"
