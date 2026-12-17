@@ -4,7 +4,7 @@ namespace ExternalDnsNamesiloWebhook.Core.Namesilo.Models;
 
 public sealed class ListRecordsRequest : INamesiloApiRequest
 {
-    required public string Domain { get; init; }
+    public required string Domain { get; init; }
 
     public IReadOnlyDictionary<string, string> ToQueryParameters()
     {
