@@ -5,15 +5,15 @@ namespace ExternalDnsNamesiloWebhook.Core.Namesilo.Models;
 
 public sealed class UpdateRecordRequest : INamesiloApiRequest
 {
-    required public string Domain { get; init; }
+    public required string Domain { get; init; }
 
-    required public string RecordId { get; init; }
+    public required string RecordId { get; init; }
 
-    required public string RecordHost { get; init; }
+    public required string RecordHost { get; init; }
 
-    required public string RecordValue { get; init; }
+    public required string RecordValue { get; init; }
 
-    required public int Ttl { get; init; }
+    public required int Ttl { get; init; }
 
     public IReadOnlyDictionary<string, string> ToQueryParameters()
     {

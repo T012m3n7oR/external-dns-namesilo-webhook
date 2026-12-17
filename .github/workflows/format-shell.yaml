@@ -1,0 +1,62 @@
+name: Shell format
+
+on:
+  pull_request:
+    paths:
+      - "**/*.sh"
+      - ".gitattributes"
+      - ".github/workflows/format-shell.yaml"
+  push:
+    branches:
+      - main
+      - 'renovate/**'
+    paths:
+      - "**/*.sh"
+      - ".gitattributes"
+      - ".github/workflows/format-shell.yaml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && github.run_id) || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  shell:
+    runs-on: external-dns-namesilo-webhook
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install shfmt
+        env:
+          SHFMT_VERSION: v3.15.0 # renovate: datasource=github-releases depName=mvdan/sh
+        run: |
+          set -euo pipefail
+          tool_bin="$RUNNER_TEMP/bin"
+          mkdir -p "$tool_bin"
+          export PATH="$tool_bin:$PATH"
+          echo "$tool_bin" >> "$GITHUB_PATH"
+          curl --fail --silent --show-error --location \
+            --output "$tool_bin/shfmt" \
+            "https://github.com/mvdan/sh/releases/download/${SHFMT_VERSION}/shfmt_${SHFMT_VERSION}_linux_amd64"
+          chmod 0755 "$tool_bin/shfmt"
+          shfmt --version
+
+      - name: Check shell syntax and formatting
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' file; do
+            case "$(sed -n '1p' "$file")" in
+              *bash*) bash -n "$file" ;;
+              *) sh -n "$file" ;;
+            esac
+          done < <(git ls-files -z '*.sh')
+          mapfile -d '' files < <(git ls-files -z '*.sh')
+          if ((${#files[@]} == 0)); then
+            echo "No shell scripts found"
+            exit 0
+          fi
+          shfmt -d "${files[@]}"
