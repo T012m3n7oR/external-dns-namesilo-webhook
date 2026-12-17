@@ -4,7 +4,9 @@ on:
   push:
     branches:
       - main
-    tags: ["v*"]
+      - 'renovate/**'
+    tags:
+      - "v*"
     paths:
       - "Dockerfile"
       - ".dockerignore"
@@ -13,7 +15,12 @@ on:
       - "src/**"
       - ".github/workflows/publish.yaml"
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, labeled]
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
+      - labeled
   schedule:
     # Weekly rebuild with refreshed base images and vulnerability scan (Monday 06:00 UTC).
     - cron: "0 6 * * 1"
@@ -35,7 +42,7 @@ env:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event.action != 'labeled' || contains(github.event.pull_request.labels.*.name, 'ci/no-cache') }}
 
 jobs:
   build-test-publish:
@@ -49,7 +56,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         env:
           DOTNET_INSTALL_DIR: ${{ runner.temp }}/.dotnet
         with:
@@ -142,7 +149,7 @@ jobs:
           context: .
           push: false
           pull: true
-          no-cache: ${{ inputs.no_cache || github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ci/no-cache')) }}
+          no-cache: ${{ inputs.no_cache || github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ci/no-cache')) }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           sbom: true
@@ -162,10 +169,18 @@ jobs:
           test -f "${OCI_LAYOUT}/index.json"
           test -f "${OCI_LAYOUT}/oci-layout"
 
+      - name: Cache Trivy vulnerability database
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/trivy
+          key: trivy-db-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            trivy-db-${{ runner.os }}-
+
       - name: Set up Trivy
         uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
         with:
-          version: v0.76.1
+          version: v0.77.0
 
       - name: Scan image with Trivy
         env:

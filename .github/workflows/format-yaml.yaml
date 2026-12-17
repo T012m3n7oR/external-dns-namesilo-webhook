@@ -1,0 +1,47 @@
+name: YAML format and syntax
+
+on:
+  pull_request:
+    paths:
+      - "**/*.yaml"
+      - "**/*.yml"
+      - ".gitattributes"
+      - ".github/actions/setup-ci-python/action.yml"
+      - "tools/requirements-ci.txt"
+      - "tools/format_yaml.py"
+      - ".github/workflows/format-yaml.yaml"
+  push:
+    branches:
+      - main
+      - 'renovate/**'
+    paths:
+      - "**/*.yaml"
+      - "**/*.yml"
+      - ".gitattributes"
+      - ".github/actions/setup-ci-python/action.yml"
+      - "tools/requirements-ci.txt"
+      - "tools/format_yaml.py"
+      - ".github/workflows/format-yaml.yaml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && github.run_id) || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  yaml:
+    runs-on: external-dns-namesilo-webhook
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up cached CI Python
+        uses: ./.github/actions/setup-ci-python
+        with:
+          requirements: tools/requirements-ci.txt
+
+      - name: Check YAML formatting and syntax
+        run: python3 tools/format_yaml.py --check .
