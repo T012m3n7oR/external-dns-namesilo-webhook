@@ -30,7 +30,7 @@ public class NamesiloApiClientTests
     }
 
     [Fact]
-    public async Task ListRecordsAsync_ParsesReplyWrapper()
+    public async Task ListRecordsAsyncParsesReplyWrapper()
     {
         string domain = TestData.CreateDomain(_fixture);
         NamesiloDnsRecord expected = TestData.CreateNamesiloRecord(_fixture, domain, DnsRecordType.A);
@@ -51,7 +51,7 @@ public class NamesiloApiClientTests
     }
 
     [Fact]
-    public async Task ListRecordsAsync_ParsesSingleResourceRecordObject()
+    public async Task ListRecordsAsyncParsesSingleResourceRecordObject()
     {
         string domain = TestData.CreateDomain(_fixture);
         NamesiloDnsRecord expected = TestData.CreateNamesiloRecord(_fixture, domain, DnsRecordType.TXT);
@@ -70,7 +70,7 @@ public class NamesiloApiClientTests
     }
 
     [Fact]
-    public async Task AddRecordAsync_ThrowsWhenApiReturnsErrorCode()
+    public async Task AddRecordAsyncThrowsWhenApiReturnsErrorCode()
     {
         string domain = TestData.CreateDomain(_fixture);
         int errorCode = _fixture.Create<int>() + 301;
@@ -98,7 +98,7 @@ public class NamesiloApiClientTests
     }
 
     [Fact]
-    public async Task ListRecordsAsync_ReturnsEmptyWhenNoRecordsInReply()
+    public async Task ListRecordsAsyncReturnsEmptyWhenNoRecordsInReply()
     {
         string domain = TestData.CreateDomain(_fixture);
         MockHttpMessageHandler mockHttp = new();
@@ -115,7 +115,7 @@ public class NamesiloApiClientTests
     }
 
     [Fact]
-    public async Task ListRecordsAsync_ParsesCaaRecordType()
+    public async Task ListRecordsAsyncParsesCaaRecordType()
     {
         string domain = TestData.CreateDomain(_fixture);
         NamesiloDnsRecord expected = TestData.CreateNamesiloRecord(_fixture, domain, DnsRecordType.CAA);
@@ -134,7 +134,7 @@ public class NamesiloApiClientTests
     }
 
     [Fact]
-    public async Task ListRecordsAsync_ThrowsWhenHttpRequestFails()
+    public async Task ListRecordsAsyncThrowsWhenHttpRequestFails()
     {
         string domain = TestData.CreateDomain(_fixture);
         MockHttpMessageHandler mockHttp = new();
@@ -149,7 +149,7 @@ public class NamesiloApiClientTests
     }
 
     [Fact]
-    public async Task AddRecordAsync_CallsDnsAddRecord()
+    public async Task AddRecordAsyncCallsDnsAddRecord()
     {
         string domain = TestData.CreateDomain(_fixture);
         string target = _fixture.Create<string>();
@@ -183,7 +183,7 @@ public class NamesiloApiClientTests
     }
 
     [Fact]
-    public async Task AddRecordAsync_DryRun_DoesNotCallHttp()
+    public async Task AddRecordAsyncDryRunDoesNotCallHttp()
     {
         string domain = TestData.CreateDomain(_fixture);
         MockHttpMessageHandler mockHttp = new();
@@ -205,7 +205,7 @@ public class NamesiloApiClientTests
     }
 
     [Fact]
-    public async Task UpdateRecordAsync_CallsDnsUpdateRecord()
+    public async Task UpdateRecordAsyncCallsDnsUpdateRecord()
     {
         string domain = TestData.CreateDomain(_fixture);
         string recordId = _fixture.Create<Guid>().ToString("N");
@@ -232,7 +232,7 @@ public class NamesiloApiClientTests
     }
 
     [Fact]
-    public async Task UpdateRecordAsync_DryRun_DoesNotCallHttp()
+    public async Task UpdateRecordAsyncDryRunDoesNotCallHttp()
     {
         string domain = TestData.CreateDomain(_fixture);
         MockHttpMessageHandler mockHttp = new();
@@ -253,7 +253,7 @@ public class NamesiloApiClientTests
     }
 
     [Fact]
-    public async Task DeleteRecordAsync_CallsDnsDeleteRecord()
+    public async Task DeleteRecordAsyncCallsDnsDeleteRecord()
     {
         string domain = TestData.CreateDomain(_fixture);
         string recordId = _fixture.Create<Guid>().ToString("N");
@@ -271,7 +271,7 @@ public class NamesiloApiClientTests
     }
 
     [Fact]
-    public async Task DeleteRecordAsync_DryRun_DoesNotCallHttp()
+    public async Task DeleteRecordAsyncDryRunDoesNotCallHttp()
     {
         string domain = TestData.CreateDomain(_fixture);
         MockHttpMessageHandler mockHttp = new();
@@ -285,7 +285,7 @@ public class NamesiloApiClientTests
     }
 
     [Fact]
-    public async Task ListRecordsAsync_ThrowsWhenApiKeyMissing()
+    public async Task ListRecordsAsyncThrowsWhenApiKeyMissing()
     {
         string domain = TestData.CreateDomain(_fixture);
         MockHttpMessageHandler mockHttp = new();

@@ -13,7 +13,7 @@ namespace ExternalDnsNamesiloWebhook.Tests.Compliance;
 public class DependencyInjectionScopingTests
 {
     [Fact]
-    public void Validate_WhenCoreServiceCollectionConfigured_DoesNotThrow()
+    public void ValidateWhenCoreServiceCollectionConfiguredDoesNotThrow()
     {
         ServiceCollection services = new();
         IConfiguration configuration = new ConfigurationBuilder().AddInMemoryCollection([]).Build();

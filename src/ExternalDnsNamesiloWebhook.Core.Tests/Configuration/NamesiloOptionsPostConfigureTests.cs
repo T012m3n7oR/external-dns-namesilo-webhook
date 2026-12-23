@@ -21,7 +21,7 @@ public class NamesiloOptionsPostConfigureTests
     }
 
     [Fact]
-    public void PostConfigure_LoadsApiKeyFromConfigurationWhenOptionsEmpty()
+    public void PostConfigureLoadsApiKeyFromConfigurationWhenOptionsEmpty()
     {
         string apiKey = _fixture.Create<string>();
         IConfiguration configuration = CreateConfiguration(new Dictionary<string, string?>(StringComparer.Ordinal) { ["namesilo-api-key"] = apiKey });
@@ -34,7 +34,7 @@ public class NamesiloOptionsPostConfigureTests
     }
 
     [Fact]
-    public void PostConfigure_DoesNotOverwriteExistingApiKey()
+    public void PostConfigureDoesNotOverwriteExistingApiKey()
     {
         string configuredKey = _fixture.Create<string>();
         string secretKey = _fixture.Create<string>();
@@ -48,7 +48,7 @@ public class NamesiloOptionsPostConfigureTests
     }
 
     [Fact]
-    public void PostConfigure_WhenApiKeyMissing_ThrowsAndLogsError()
+    public void PostConfigureWhenApiKeyMissingThrowsAndLogsError()
     {
         IConfiguration configuration = CreateConfiguration(new Dictionary<string, string?>(StringComparer.Ordinal));
         Mock<ILogger<NamesiloOptionsPostConfigure>> loggerMock = new();

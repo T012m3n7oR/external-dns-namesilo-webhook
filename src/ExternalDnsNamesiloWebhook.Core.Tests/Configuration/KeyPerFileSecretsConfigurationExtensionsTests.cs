@@ -18,7 +18,7 @@ public class KeyPerFileSecretsConfigurationExtensionsTests
     }
 
     [Fact]
-    public void AddKeyPerFileSecrets_LoadsSecretFile()
+    public void AddKeyPerFileSecretsLoadsSecretFile()
     {
         string secretValue = _fixture.Create<string>();
         string secretsDirectory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));

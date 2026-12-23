@@ -9,7 +9,7 @@ public class DnsLogRedactionTests
     [Theory]
     [InlineData(DnsRecordType.TXT, "secret-token", "[redacted]")]
     [InlineData(DnsRecordType.A, "203.0.113.1", "203.0.113.1")]
-    public void FormatRecordTarget_ReturnsExpected(DnsRecordType recordType, string target, string expected)
+    public void FormatRecordTargetReturnsExpected(DnsRecordType recordType, string target, string expected)
     {
         Assert.Equal(expected, DnsLogRedaction.FormatRecordTarget(recordType, target));
     }

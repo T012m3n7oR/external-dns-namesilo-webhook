@@ -14,7 +14,7 @@ namespace ExternalDnsNamesiloWebhook.Tests.Controllers;
 public sealed class ExternalDnsWebhookControllerTests
 {
     [Fact]
-    public async Task GetRecords_LogsElapsedTimeFromTimeProvider()
+    public async Task GetRecordsLogsElapsedTimeFromTimeProvider()
     {
         FakeTimeProvider timeProvider = new();
         FakeLogger<ExternalDnsWebhookController> logger = new();

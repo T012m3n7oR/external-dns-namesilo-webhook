@@ -9,7 +9,7 @@ namespace ExternalDnsNamesiloWebhook.Tests.Compliance;
 public class DependencyInjectionScopingValidatorTests
 {
     [Fact]
-    public void Validate_SingletonDependingOnScoped_Throws()
+    public void ValidateSingletonDependingOnScopedThrows()
     {
         ServiceCollection services = new();
         services.AddScoped<IScopedDependency, ScopedDependency>();
@@ -22,7 +22,7 @@ public class DependencyInjectionScopingValidatorTests
     }
 
     [Fact]
-    public void Validate_SingletonDependingOnTransient_Throws()
+    public void ValidateSingletonDependingOnTransientThrows()
     {
         ServiceCollection services = new();
         services.AddTransient<ITransientDependency, TransientDependency>();

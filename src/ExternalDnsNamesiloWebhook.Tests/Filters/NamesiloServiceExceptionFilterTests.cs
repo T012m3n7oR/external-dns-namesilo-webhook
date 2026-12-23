@@ -14,7 +14,7 @@ namespace ExternalDnsNamesiloWebhook.Tests.Filters;
 public sealed class NamesiloServiceExceptionFilterTests
 {
     [Fact]
-    public void OnException_LogsServiceErrorThroughTypedLogger()
+    public void OnExceptionLogsServiceErrorThroughTypedLogger()
     {
         FakeLogger<NamesiloServiceExceptionFilter> logger = new();
         NamesiloServiceException exception = new("API request failed.");

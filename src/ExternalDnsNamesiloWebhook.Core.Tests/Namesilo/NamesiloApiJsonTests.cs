@@ -19,7 +19,7 @@ public class NamesiloApiJsonTests
     }
 
     [Fact]
-    public void DeserializeResponse_MapsTypePropertyToRecordType()
+    public void DeserializeResponseMapsTypePropertyToRecordType()
     {
         string domain = TestData.CreateDomain(_fixture);
         string recordId = _fixture.Create<Guid>().ToString("N");
@@ -55,7 +55,7 @@ public class NamesiloApiJsonTests
     }
 
     [Fact]
-    public void DeserializeResponse_MapsPtrWireTypeToReverseDns()
+    public void DeserializeResponseMapsPtrWireTypeToReverseDns()
     {
         string body = """
             {
@@ -81,7 +81,7 @@ public class NamesiloApiJsonTests
     }
 
     [Fact]
-    public void SerializeListRecordsReply_WritesTypePropertyName()
+    public void SerializeListRecordsReplyWritesTypePropertyName()
     {
         string domain = TestData.CreateDomain(_fixture);
         NamesiloDnsRecord record = TestData.CreateNamesiloRecord(_fixture, domain, DnsRecordType.CNAME);

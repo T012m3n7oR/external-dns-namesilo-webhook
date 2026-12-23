@@ -27,7 +27,7 @@ public sealed class WebhookEndpointTests : IClassFixture<WebhookApplicationFacto
     }
 
     [Fact]
-    public async Task Healthz_ReturnsOk()
+    public async Task HealthzReturnsOk()
     {
         HttpClient client = _factory.CreateClient();
         HttpResponseMessage response = await client.GetAsync(WebhookPaths.Healthz, TestContext.Current.CancellationToken);
@@ -36,7 +36,7 @@ public sealed class WebhookEndpointTests : IClassFixture<WebhookApplicationFacto
     }
 
     [Fact]
-    public async Task Negotiate_ReturnsDomainFilterWithWebhookContentType()
+    public async Task NegotiateReturnsDomainFilterWithWebhookContentType()
     {
         HttpClient client = _factory.CreateClient();
         HttpResponseMessage response = await client.GetAsync(WebhookPaths.Negotiate, TestContext.Current.CancellationToken);
@@ -47,7 +47,7 @@ public sealed class WebhookEndpointTests : IClassFixture<WebhookApplicationFacto
     }
 
     [Fact]
-    public async Task GetRecords_ReturnsDnsServiceRecordsWithWebhookContentType()
+    public async Task GetRecordsReturnsDnsServiceRecordsWithWebhookContentType()
     {
         HttpClient client = _factory.CreateClient();
         HttpResponseMessage response = await client.GetAsync(WebhookPaths.Records, TestContext.Current.CancellationToken);
@@ -58,7 +58,7 @@ public sealed class WebhookEndpointTests : IClassFixture<WebhookApplicationFacto
     }
 
     [Fact]
-    public async Task ApplyChanges_ReturnsNoContent()
+    public async Task ApplyChangesReturnsNoContent()
     {
         _factory.DnsServiceMock
             .Setup(service => service.ApplyChangesAsync(It.IsAny<DnsChanges>(), It.IsAny<CancellationToken>()))
@@ -75,7 +75,7 @@ public sealed class WebhookEndpointTests : IClassFixture<WebhookApplicationFacto
     }
 
     [Fact]
-    public async Task ApplyChanges_ReturnsBadRequestForInvalidJson()
+    public async Task ApplyChangesReturnsBadRequestForInvalidJson()
     {
         HttpClient client = _factory.CreateClient();
         HttpRequestMessage request = new(HttpMethod.Post, WebhookPaths.Records)
@@ -89,7 +89,7 @@ public sealed class WebhookEndpointTests : IClassFixture<WebhookApplicationFacto
     }
 
     [Fact]
-    public async Task ApplyChanges_ReturnsBadRequestForEmptyBody()
+    public async Task ApplyChangesReturnsBadRequestForEmptyBody()
     {
         HttpClient client = _factory.CreateClient();
         HttpRequestMessage request = new(HttpMethod.Post, WebhookPaths.Records)
@@ -103,7 +103,7 @@ public sealed class WebhookEndpointTests : IClassFixture<WebhookApplicationFacto
     }
 
     [Fact]
-    public async Task ApplyChanges_ReturnsInternalServerErrorWhenDnsServiceFails()
+    public async Task ApplyChangesReturnsInternalServerErrorWhenDnsServiceFails()
     {
         _factory.DnsServiceMock
             .Setup(service => service.ApplyChangesAsync(It.IsAny<DnsChanges>(), It.IsAny<CancellationToken>()))
@@ -121,7 +121,7 @@ public sealed class WebhookEndpointTests : IClassFixture<WebhookApplicationFacto
     }
 
     [Fact]
-    public async Task AdjustEndpoints_ReturnsAdjustedTtl()
+    public async Task AdjustEndpointsReturnsAdjustedTtl()
     {
         DnsEndpoint adjusted = _factory.SampleEndpoint;
 
@@ -156,7 +156,7 @@ public sealed class WebhookEndpointTests : IClassFixture<WebhookApplicationFacto
     }
 
     [Fact]
-    public async Task AdjustEndpoints_ReturnsBadRequestForInvalidJson()
+    public async Task AdjustEndpointsReturnsBadRequestForInvalidJson()
     {
         HttpClient client = _factory.CreateClient();
         HttpRequestMessage request = new(HttpMethod.Post, WebhookPaths.AdjustEndpoints)

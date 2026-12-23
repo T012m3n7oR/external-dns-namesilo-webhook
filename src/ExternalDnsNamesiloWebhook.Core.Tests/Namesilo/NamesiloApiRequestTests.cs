@@ -19,7 +19,7 @@ public class NamesiloApiRequestTests
     }
 
     [Fact]
-    public void ListRecordsRequest_ToQueryParameters_IncludesDomain()
+    public void ListRecordsRequestToQueryParametersIncludesDomain()
     {
         string domain = TestData.CreateDomain(_fixture);
         ListRecordsRequest request = new() { Domain = domain };
@@ -30,7 +30,7 @@ public class NamesiloApiRequestTests
     }
 
     [Fact]
-    public void AddRecordRequest_ToQueryParameters_IncludesRecordFields()
+    public void AddRecordRequestToQueryParametersIncludesRecordFields()
     {
         string domain = TestData.CreateDomain(_fixture);
         string target = _fixture.Create<string>();
@@ -54,7 +54,7 @@ public class NamesiloApiRequestTests
     }
 
     [Fact]
-    public void AddRecordRequest_ToQueryParameters_UsesPtrWireTypeForReverseDns()
+    public void AddRecordRequestToQueryParametersUsesPtrWireTypeForReverseDns()
     {
         AddRecordRequest request = new()
         {
@@ -71,7 +71,7 @@ public class NamesiloApiRequestTests
     }
 
     [Fact]
-    public void UpdateRecordRequest_ToQueryParameters_IncludesRecordFields()
+    public void UpdateRecordRequestToQueryParametersIncludesRecordFields()
     {
         string domain = TestData.CreateDomain(_fixture);
         string recordId = _fixture.Create<Guid>().ToString("N");
@@ -96,7 +96,7 @@ public class NamesiloApiRequestTests
     }
 
     [Fact]
-    public void DeleteRecordRequest_ToQueryParameters_IncludesDomainAndRecordId()
+    public void DeleteRecordRequestToQueryParametersIncludesDomainAndRecordId()
     {
         string domain = TestData.CreateDomain(_fixture);
         string recordId = _fixture.Create<Guid>().ToString("N");

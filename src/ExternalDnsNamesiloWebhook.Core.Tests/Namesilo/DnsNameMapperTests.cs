@@ -17,7 +17,7 @@ public class DnsNameMapperTests
     }
 
     [Fact]
-    public void ToRecordHost_Apex_ReturnsAt()
+    public void ToRecordHostApexReturnsAt()
     {
         string domain = TestData.CreateDomain(_fixture);
 
@@ -27,7 +27,7 @@ public class DnsNameMapperTests
     }
 
     [Fact]
-    public void ToRecordHost_Subdomain_ReturnsRelativeHost()
+    public void ToRecordHostSubdomainReturnsRelativeHost()
     {
         string domain = TestData.CreateDomain(_fixture);
         string label = TestData.CreateDomainLabel(_fixture);
@@ -39,7 +39,7 @@ public class DnsNameMapperTests
     }
 
     [Fact]
-    public void ToDnsName_ApexHost_ReturnsDomain()
+    public void ToDnsNameApexHostReturnsDomain()
     {
         string domain = TestData.CreateDomain(_fixture);
 
@@ -49,7 +49,7 @@ public class DnsNameMapperTests
     }
 
     [Fact]
-    public void FindDomainForDnsName_PrefersLongestMatch()
+    public void FindDomainForDnsNamePrefersLongestMatch()
     {
         string parent = TestData.CreateDomain(_fixture);
         string child = TestData.CreateDomainLabel(_fixture) + "." + parent;
@@ -61,7 +61,7 @@ public class DnsNameMapperTests
     }
 
     [Fact]
-    public void NormalizeDnsName_TrimsTrailingDot()
+    public void NormalizeDnsNameTrimsTrailingDot()
     {
         string domain = TestData.CreateDomain(_fixture);
 
@@ -69,7 +69,7 @@ public class DnsNameMapperTests
     }
 
     [Fact]
-    public void ToDnsName_RelativeHost_AppendsDomain()
+    public void ToDnsNameRelativeHostAppendsDomain()
     {
         string domain = TestData.CreateDomain(_fixture);
         string label = TestData.CreateDomainLabel(_fixture);
@@ -80,7 +80,7 @@ public class DnsNameMapperTests
     }
 
     [Fact]
-    public void ToDnsName_MultiLabelRelativeHost_AppendsDomain()
+    public void ToDnsNameMultiLabelRelativeHostAppendsDomain()
     {
         string domain = TestData.CreateDomain(_fixture);
         string nestedHost = TestData.CreateDomainLabel(_fixture) + "." + TestData.CreateDomainLabel(_fixture);
@@ -91,7 +91,7 @@ public class DnsNameMapperTests
     }
 
     [Fact]
-    public void ToDnsName_FqdnHostUnderDomain_ReturnsNormalizedFqdn()
+    public void ToDnsNameFqdnHostUnderDomainReturnsNormalizedFqdn()
     {
         string domain = TestData.CreateDomain(_fixture);
         string nestedHost = TestData.CreateDomainLabel(_fixture) + "." + TestData.CreateDomainLabel(_fixture);
@@ -103,7 +103,7 @@ public class DnsNameMapperTests
     }
 
     [Fact]
-    public void DomainFilterMatches_SubdomainOfConfiguredDomain_ReturnsTrue()
+    public void DomainFilterMatchesSubdomainOfConfiguredDomainReturnsTrue()
     {
         string configured = TestData.CreateDomain(_fixture);
         string dnsName = TestData.CreateSubdomain(_fixture, configured);
@@ -112,7 +112,7 @@ public class DnsNameMapperTests
     }
 
     [Fact]
-    public void DomainFilterMatches_UnrelatedDomain_ReturnsFalse()
+    public void DomainFilterMatchesUnrelatedDomainReturnsFalse()
     {
         string configured = TestData.CreateDomain(_fixture);
         string dnsName = TestData.CreateDomain(_fixture);
@@ -132,19 +132,19 @@ public class DnsNameMapperTests
     [InlineData(DnsRecordType.CAA, false)]
     [InlineData(DnsRecordType.ReverseDns, false)]
     [InlineData(DnsRecordType.SOA, false)]
-    public void IsSupportedRecordType_ReturnsExpected(DnsRecordType recordType, bool expected)
+    public void IsSupportedRecordTypeReturnsExpected(DnsRecordType recordType, bool expected)
     {
         Assert.Equal(expected, DnsNameMapper.IsSupportedRecordType(recordType));
     }
 
     [Fact]
-    public void PrimaryTarget_ThrowsWhenTargetsEmpty()
+    public void PrimaryTargetThrowsWhenTargetsEmpty()
     {
         Assert.Throws<NamesiloServiceException>(() => DnsNameMapper.PrimaryTarget([]));
     }
 
     [Fact]
-    public void ToRecordHost_ThrowsWhenDnsNameOutsideDomain()
+    public void ToRecordHostThrowsWhenDnsNameOutsideDomain()
     {
         string domain = TestData.CreateDomain(_fixture);
         string otherDomain = TestData.CreateDomain(_fixture);
@@ -153,7 +153,7 @@ public class DnsNameMapperTests
     }
 
     [Fact]
-    public void NormalizeRecordHost_ApexFqdn_ReturnsAt()
+    public void NormalizeRecordHostApexFqdnReturnsAt()
     {
         string domain = TestData.CreateDomain(_fixture);
 
@@ -163,7 +163,7 @@ public class DnsNameMapperTests
     }
 
     [Fact]
-    public void NormalizeRecordHost_SubdomainFqdn_ReturnsRelativeHost()
+    public void NormalizeRecordHostSubdomainFqdnReturnsRelativeHost()
     {
         string domain = TestData.CreateDomain(_fixture);
         string label = TestData.CreateDomainLabel(_fixture);
@@ -175,7 +175,7 @@ public class DnsNameMapperTests
     }
 
     [Fact]
-    public void NormalizeRecordHost_RelativeHost_ReturnsUnchanged()
+    public void NormalizeRecordHostRelativeHostReturnsUnchanged()
     {
         string domain = TestData.CreateDomain(_fixture);
         string label = TestData.CreateDomainLabel(_fixture);

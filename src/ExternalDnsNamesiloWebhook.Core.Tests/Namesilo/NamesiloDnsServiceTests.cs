@@ -32,7 +32,7 @@ public class NamesiloDnsServiceTests
     }
 
     [Fact]
-    public void AdjustEndpoints_LogsNotableRecordsThroughTypedLogger()
+    public void AdjustEndpointsLogsNotableRecordsThroughTypedLogger()
     {
         string domain = TestData.CreateDomain(_fixture);
         FakeLogger<NamesiloDnsService> logger = new();
@@ -49,7 +49,7 @@ public class NamesiloDnsServiceTests
     }
 
     [Fact]
-    public void AdjustEndpoints_AppliesDefaultTtl()
+    public void AdjustEndpointsAppliesDefaultTtl()
     {
         int defaultTtl = TestData.CreateNameSiloRecordTtl(_fixture);
         string domain = TestData.CreateDomain(_fixture);
@@ -62,7 +62,7 @@ public class NamesiloDnsServiceTests
     }
 
     [Fact]
-    public void AdjustEndpoints_NormalizesTtlBelowNameSiloRange()
+    public void AdjustEndpointsNormalizesTtlBelowNameSiloRange()
     {
         int invalidTtl = TestData.CreateBelowNameSiloRecordTtl(_fixture);
         string domain = TestData.CreateDomain(_fixture);
@@ -76,7 +76,7 @@ public class NamesiloDnsServiceTests
     }
 
     [Fact]
-    public void AdjustEndpoints_NormalizesTtlAboveNameSiloRange()
+    public void AdjustEndpointsNormalizesTtlAboveNameSiloRange()
     {
         int invalidTtl = TestData.CreateAboveNameSiloRecordTtl(_fixture);
         string domain = TestData.CreateDomain(_fixture);
@@ -89,7 +89,7 @@ public class NamesiloDnsServiceTests
     }
 
     [Fact]
-    public async Task ApplyChangesAsync_CreatesRecord()
+    public async Task ApplyChangesAsyncCreatesRecord()
     {
         string domain = TestData.CreateDomain(_fixture);
         int recordTtl = TestData.CreateNameSiloRecordTtl(_fixture);
@@ -116,7 +116,7 @@ public class NamesiloDnsServiceTests
     }
 
     [Fact]
-    public void GetDomainFilter_ReturnsConfiguredDomains()
+    public void GetDomainFilterReturnsConfiguredDomains()
     {
         string domain = TestData.CreateDomain(_fixture);
         NamesiloDnsService sut = CreateSut(NamesiloOptionsBuilder.New().WithDomainFilter(domain).Build());
@@ -127,7 +127,7 @@ public class NamesiloDnsServiceTests
     }
 
     [Fact]
-    public async Task GetRecordsAsync_SkipsUnsupportedNameSiloRecordTypes()
+    public async Task GetRecordsAsyncSkipsUnsupportedNameSiloRecordTypes()
     {
         string domain = TestData.CreateDomain(_fixture);
         NamesiloDnsRecord supported = TestData.CreateNamesiloRecord(_fixture, domain, DnsRecordType.A);
@@ -148,7 +148,7 @@ public class NamesiloDnsServiceTests
     }
 
     [Fact]
-    public async Task GetRecordsAsync_MapsMultiLabelRelativeHostToFqdn()
+    public async Task GetRecordsAsyncMapsMultiLabelRelativeHostToFqdn()
     {
         string domain = TestData.CreateDomain(_fixture);
         string nestedHost = TestData.CreateDomainLabel(_fixture) + "." + TestData.CreateDomainLabel(_fixture);
@@ -177,7 +177,7 @@ public class NamesiloDnsServiceTests
     }
 
     [Fact]
-    public async Task ApplyChangesAsync_DeletesRecord()
+    public async Task ApplyChangesAsyncDeletesRecord()
     {
         string domain = TestData.CreateDomain(_fixture);
         string label = TestData.CreateDomainLabel(_fixture);
@@ -217,7 +217,7 @@ public class NamesiloDnsServiceTests
     }
 
     [Fact]
-    public async Task ApplyChangesAsync_UpdatesRecord()
+    public async Task ApplyChangesAsyncUpdatesRecord()
     {
         string domain = TestData.CreateDomain(_fixture);
         string oldTarget = _fixture.Create<string>();
@@ -260,7 +260,7 @@ public class NamesiloDnsServiceTests
     }
 
     [Fact]
-    public async Task ApplyChangesAsync_CreatesSubdomainRecord()
+    public async Task ApplyChangesAsyncCreatesSubdomainRecord()
     {
         string domain = TestData.CreateDomain(_fixture);
         int recordTtl = TestData.CreateNameSiloRecordTtl(_fixture);
@@ -287,7 +287,7 @@ public class NamesiloDnsServiceTests
     }
 
     [Fact]
-    public async Task ApplyChangesAsync_ThrowsWhenDnsNameOutsideDomainFilter()
+    public async Task ApplyChangesAsyncThrowsWhenDnsNameOutsideDomainFilter()
     {
         string domain = TestData.CreateDomain(_fixture);
         string otherDomain = TestData.CreateDomain(_fixture);
@@ -299,7 +299,7 @@ public class NamesiloDnsServiceTests
     }
 
     [Fact]
-    public async Task ApplyChangesAsync_ThrowsWhenDeleteTargetNotFound()
+    public async Task ApplyChangesAsyncThrowsWhenDeleteTargetNotFound()
     {
         string domain = TestData.CreateDomain(_fixture);
         DnsEndpoint deleteEndpoint = TestData.CreateARecord(_fixture, domain);
@@ -317,7 +317,7 @@ public class NamesiloDnsServiceTests
     }
 
     [Fact]
-    public async Task GetRecordsAsync_ListsEachConfiguredDomain()
+    public async Task GetRecordsAsyncListsEachConfiguredDomain()
     {
         string firstDomain = TestData.CreateDomain(_fixture);
         string secondDomain = TestData.CreateDomain(_fixture);
@@ -354,7 +354,7 @@ public class NamesiloDnsServiceTests
     }
 
     [Fact]
-    public async Task GetRecordsAsync_MapsFqdnHostUnderDomain()
+    public async Task GetRecordsAsyncMapsFqdnHostUnderDomain()
     {
         string domain = TestData.CreateDomain(_fixture);
         string nestedHost = TestData.CreateDomainLabel(_fixture) + "." + TestData.CreateDomainLabel(_fixture);
@@ -384,7 +384,7 @@ public class NamesiloDnsServiceTests
     }
 
     [Fact]
-    public async Task ApplyChangesAsync_LogsChangeBatchCounts()
+    public async Task ApplyChangesAsyncLogsChangeBatchCounts()
     {
         string domain = TestData.CreateDomain(_fixture);
         Mock<ILogger<NamesiloDnsService>> loggerMock = new();
@@ -407,7 +407,7 @@ public class NamesiloDnsServiceTests
     }
 
     [Fact]
-    public async Task ApplyChangesAsync_DeletesRecord_WhenApiReturnsFqdnHost()
+    public async Task ApplyChangesAsyncDeletesRecordWhenApiReturnsFqdnHost()
     {
         string domain = TestData.CreateDomain(_fixture);
         string target = _fixture.Create<string>();
@@ -444,7 +444,7 @@ public class NamesiloDnsServiceTests
     }
 
     [Fact]
-    public void AdjustEndpoints_PreservesPositiveTtl()
+    public void AdjustEndpointsPreservesPositiveTtl()
     {
         int defaultTtl = TestData.CreateNameSiloRecordTtl(_fixture);
         int explicitTtl = TestData.CreateNameSiloRecordTtl(_fixture);
@@ -458,7 +458,7 @@ public class NamesiloDnsServiceTests
     }
 
     [Fact]
-    public async Task ApplyChangesAsync_NormalizesLowTtlOnCreate()
+    public async Task ApplyChangesAsyncNormalizesLowTtlOnCreate()
     {
         string domain = TestData.CreateDomain(_fixture);
         int invalidTtl = TestData.CreateBelowNameSiloRecordTtl(_fixture);
