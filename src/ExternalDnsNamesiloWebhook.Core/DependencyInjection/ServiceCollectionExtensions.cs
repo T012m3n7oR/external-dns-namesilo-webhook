@@ -48,7 +48,7 @@ public static class ServiceCollectionExtensions
             StringComparison.Ordinal) == true;
     }
 
-    private static IAsyncPolicy<HttpResponseMessage> CreateListRecordsRetryPolicy()
+    private static Polly.Retry.AsyncRetryPolicy<HttpResponseMessage> CreateListRecordsRetryPolicy()
     {
         return HttpPolicyExtensions
             .HandleTransientHttpError()

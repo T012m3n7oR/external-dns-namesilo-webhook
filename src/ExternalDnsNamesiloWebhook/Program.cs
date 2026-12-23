@@ -60,14 +60,17 @@ public partial class Program
         ILogger<Program> logger = app.Services.GetRequiredService<ILogger<Program>>();
         NamesiloOptions options = app.Services.GetRequiredService<IOptions<NamesiloOptions>>().Value;
 
-        logger.LogInformation(
-            "ExternalDNS NameSilo webhook started. DryRun={DryRun}, DomainCount={DomainCount}",
-            options.DryRun,
-            options.DomainFilter.Length);
+        LogStarted(logger, options.DryRun, options.DomainFilter.Length);
 
         if (options.DryRun)
         {
-            logger.LogWarning("NameSilo DryRun is enabled; DNS mutations will not be sent to the API");
+            LogDryRunEnabled(logger);
         }
     }
+
+    [LoggerMessage(EventId = 1, Level = LogLevel.Information, Message = "ExternalDNS NameSilo webhook started. DryRun={DryRun}, DomainCount={DomainCount}")]
+    private static partial void LogStarted(ILogger logger, bool dryRun, int domainCount);
+
+    [LoggerMessage(EventId = 2, Level = LogLevel.Warning, Message = "NameSilo DryRun is enabled; DNS mutations will not be sent to the API")]
+    private static partial void LogDryRunEnabled(ILogger logger);
 }

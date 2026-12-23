@@ -1,3 +1,4 @@
+using System;
 using ExternalDnsNamesiloWebhook.Core.Constants;
 using ExternalDnsNamesiloWebhook.Filters;
 using Microsoft.AspNetCore.Builder;
@@ -9,6 +10,7 @@ public static class WebApplicationBuilderExtensions
 {
     public static WebApplicationBuilder AddWebhookControllers(this WebApplicationBuilder builder)
     {
+        builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
         builder.Services.AddScoped<NamesiloServiceExceptionFilter>();
         builder.Services.AddControllers(options =>
             {

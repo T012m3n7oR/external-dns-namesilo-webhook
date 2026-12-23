@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace ExternalDnsNamesiloWebhook.Core.Enums;
 
 /// <summary>
@@ -28,7 +30,8 @@ public enum DnsRecordType
     NS,
 
     /// <summary>Pointer record for reverse DNS.</summary>
-    PTR,
+    [JsonStringEnumMemberName("PTR")]
+    ReverseDns,
 
     /// <summary>Start of authority record.</summary>
     SOA,

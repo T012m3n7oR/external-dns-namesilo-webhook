@@ -1,4 +1,4 @@
-﻿namespace ExternalDnsNamesiloWebhook.Tests.Constants;
+namespace ExternalDnsNamesiloWebhook.Tests.Constants;
 
 public static class TestConstants
 {

@@ -12,6 +12,8 @@ on:
       - ".dockerignore"
       - "ExternalDnsNamesiloWebhook.sln"
       - ".editorconfig"
+      - ".config/dotnet-tools.json"
+      - ".github/workflows/mutation-test.yaml"
       - "src/**"
       - ".github/workflows/publish.yaml"
   pull_request:
@@ -106,6 +108,7 @@ jobs:
           path: TestResults/*.trx
           reporter: dotnet-trx
           fail-on-error: false
+          fail-on-empty: false
 
       - name: Upload test results
         if: always()
@@ -297,3 +300,18 @@ jobs:
             [[ -z "${tag}" ]] && continue
             regctl image copy --referrers "${source_ref}" "${tag}"
           done <<< "${RELEASE_TAGS}"
+
+  mutation-test:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        project:
+          - directory: src/ExternalDnsNamesiloWebhook.Core.Tests
+            artifact: core
+          - directory: src/ExternalDnsNamesiloWebhook.Tests
+            artifact: web
+    uses: ./.github/workflows/mutation-test.yaml
+    with:
+      project: ${{ matrix.project.directory }}
+      artifact-name: mutation-report-${{ matrix.project.artifact }}

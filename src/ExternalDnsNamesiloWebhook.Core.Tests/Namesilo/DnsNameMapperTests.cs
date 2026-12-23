@@ -130,7 +130,7 @@ public class DnsNameMapperTests
     [InlineData(DnsRecordType.NS, true)]
     [InlineData(DnsRecordType.SRV, true)]
     [InlineData(DnsRecordType.CAA, false)]
-    [InlineData(DnsRecordType.PTR, false)]
+    [InlineData(DnsRecordType.ReverseDns, false)]
     [InlineData(DnsRecordType.SOA, false)]
     public void IsSupportedRecordType_ReturnsExpected(DnsRecordType recordType, bool expected)
     {

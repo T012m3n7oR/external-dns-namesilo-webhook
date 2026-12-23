@@ -1,3 +1,7 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 using AutoFixture;
 using ExternalDnsNamesiloWebhook.Core.Configuration;
 using ExternalDnsNamesiloWebhook.Core.Constants;
@@ -9,12 +13,9 @@ using ExternalDnsNamesiloWebhook.Core.Webhook.Models;
 using ExternalDnsNamesiloWebhook.Tests.Fixtures;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using Moq;
-using System;
-using System.Collections.Generic;
-using System.Threading;
-using System.Threading.Tasks;
 using Xunit;
 
 namespace ExternalDnsNamesiloWebhook.Tests.Namesilo;
@@ -28,6 +29,23 @@ public class NamesiloDnsServiceTests
     {
         _fixture = new Fixture();
         _apiClientMock = new Mock<INamesiloApiClient>();
+    }
+
+    [Fact]
+    public void AdjustEndpoints_LogsNotableRecordsThroughTypedLogger()
+    {
+        string domain = TestData.CreateDomain(_fixture);
+        FakeLogger<NamesiloDnsService> logger = new();
+        NamesiloDnsService sut = CreateSut(
+            NamesiloOptionsBuilder.New().WithDomainFilter(domain).Build(),
+            logger);
+        DnsEndpoint endpoint = TestData.CreateARecord(_fixture, domain);
+
+        sut.AdjustEndpoints([endpoint]);
+
+        Assert.Contains(
+            logger.Collector.GetSnapshot(),
+            record => record.Message.Contains("notable", StringComparison.Ordinal));
     }
 
     [Fact]

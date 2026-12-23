@@ -54,6 +54,23 @@ public class NamesiloApiRequestTests
     }
 
     [Fact]
+    public void AddRecordRequest_ToQueryParameters_UsesPtrWireTypeForReverseDns()
+    {
+        AddRecordRequest request = new()
+        {
+            Domain = "example.test",
+            RecordType = DnsRecordType.ReverseDns,
+            RecordHost = "1.0.0.127.in-addr.arpa",
+            RecordValue = "localhost",
+            Ttl = 3600,
+        };
+
+        IReadOnlyDictionary<string, string> parameters = request.ToQueryParameters();
+
+        Assert.Equal("PTR", parameters["rrtype"]);
+    }
+
+    [Fact]
     public void UpdateRecordRequest_ToQueryParameters_IncludesRecordFields()
     {
         string domain = TestData.CreateDomain(_fixture);

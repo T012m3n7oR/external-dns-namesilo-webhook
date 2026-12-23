@@ -1,11 +1,11 @@
-using System;
+﻿using System;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace ExternalDnsNamesiloWebhook.Core.Configuration;
 
-public sealed class NamesiloOptionsPostConfigure : IPostConfigureOptions<NamesiloOptions>
+public sealed partial class NamesiloOptionsPostConfigure : IPostConfigureOptions<NamesiloOptions>
 {
     private const string ApiKeyMissingMessage = "NameSilo API key is not configured.";
 
@@ -29,8 +29,11 @@ public sealed class NamesiloOptionsPostConfigure : IPostConfigureOptions<Namesil
 
         if (string.IsNullOrWhiteSpace(options.ApiKey))
         {
-            _logger.LogError(ApiKeyMissingMessage);
+            LogApiKeyMissing();
             throw new InvalidOperationException(ApiKeyMissingMessage);
         }
     }
+
+    [LoggerMessage(EventId = 1, Level = LogLevel.Error, Message = ApiKeyMissingMessage)]
+    private partial void LogApiKeyMissing();
 }

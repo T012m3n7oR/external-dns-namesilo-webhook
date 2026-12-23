@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Net.Http;
 using System.Threading;
@@ -15,7 +15,7 @@ using Microsoft.Extensions.Options;
 
 namespace ExternalDnsNamesiloWebhook.Core.Namesilo;
 
-public sealed class NamesiloApiClient : INamesiloApiClient
+public sealed partial class NamesiloApiClient : INamesiloApiClient
 {
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IOptions<NamesiloOptions> _options;
@@ -41,7 +41,7 @@ public sealed class NamesiloApiClient : INamesiloApiClient
             cancellationToken).ConfigureAwait(false);
 
         IReadOnlyList<NamesiloDnsRecord> records = ParseRecords(apiResponse);
-        _logger.LogDebug("Listed {RecordCount} NameSilo records for {Domain}", records.Count, request.Domain);
+        LogListedRecords(records.Count, request.Domain);
         return records;
     }
 
@@ -121,13 +121,17 @@ public sealed class NamesiloApiClient : INamesiloApiClient
             return false;
         }
 
-        _logger.LogInformation(
-            "Dry run: add {Type} {Host}.{Domain} -> {Target} ttl={Ttl}",
-            request.RecordType,
-            request.RecordHost,
-            request.Domain,
-            DnsLogRedaction.FormatRecordTarget(request.RecordType, request.RecordValue),
-            request.Ttl);
+        if (_logger.IsEnabled(LogLevel.Information))
+        {
+            string target = DnsLogRedaction.FormatRecordTarget(request.RecordType, request.RecordValue);
+            LogDryRunAdd(
+                request.RecordType,
+                request.RecordHost,
+                request.Domain,
+                target,
+                request.Ttl);
+        }
+
         recordId = NamesiloDns.DryRunRecordId;
         return true;
     }
@@ -139,8 +143,7 @@ public sealed class NamesiloApiClient : INamesiloApiClient
             return false;
         }
 
-        _logger.LogInformation(
-            "Dry run: update {RecordId} {Host}.{Domain} ttl={Ttl}",
+        LogDryRunUpdate(
             request.RecordId,
             request.RecordHost,
             request.Domain,
@@ -155,7 +158,7 @@ public sealed class NamesiloApiClient : INamesiloApiClient
             return false;
         }
 
-        _logger.LogInformation("Dry run: delete {RecordId} from {Domain}", request.RecordId, request.Domain);
+        LogDryRunDelete(request.RecordId, request.Domain);
         return true;
     }
 
@@ -202,7 +205,7 @@ public sealed class NamesiloApiClient : INamesiloApiClient
         string query = await encodedQuery.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         string requestUri = operation + "?" + query;
         string? domain = parameters.GetValueOrDefault("domain");
-        _logger.LogDebug("NameSilo API request {Operation} domain={Domain}", operation, domain);
+        LogApiRequest(operation, domain);
 
         try
         {
@@ -211,7 +214,7 @@ public sealed class NamesiloApiClient : INamesiloApiClient
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            _logger.LogWarning(ex, "NameSilo API request failed for {Operation} domain={Domain}", operation, domain);
+            LogApiRequestFailed(ex, operation, domain);
             throw new NamesiloServiceException($"NameSilo API request failed for {operation}.", ex);
         }
     }
@@ -225,12 +228,16 @@ public sealed class NamesiloApiClient : INamesiloApiClient
         string body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
-            _logger.LogWarning(
-                "NameSilo API HTTP {StatusCode} for {Operation} domain={Domain}",
+            LogApiHttpFailure(
                 (int)response.StatusCode,
                 operation,
                 domain);
-            _logger.LogDebug("NameSilo API error response preview: {BodyPreview}", Truncate(body));
+            if (_logger.IsEnabled(LogLevel.Debug))
+            {
+                string responsePreview = Truncate(body);
+                LogErrorResponsePreview(responsePreview);
+            }
+
             throw new NamesiloServiceException($"NameSilo API HTTP {(int)response.StatusCode}.");
         }
 
@@ -239,13 +246,17 @@ public sealed class NamesiloApiClient : INamesiloApiClient
         if (code != NamesiloDns.SuccessReplyCode)
         {
             string detail = apiResponse.Reply?.Detail?.Trim() ?? string.Empty;
-            _logger.LogWarning(
-                "NameSilo API returned code {ReplyCode} detail={Detail} for {Operation} domain={Domain}",
+            LogApiReplyFailure(
                 code,
                 string.IsNullOrEmpty(detail) ? "(none)" : detail,
                 operation,
                 domain);
-            _logger.LogDebug("NameSilo API error response preview: {BodyPreview}", Truncate(body));
+            if (_logger.IsEnabled(LogLevel.Debug))
+            {
+                string responsePreview = Truncate(body);
+                LogErrorResponsePreview(responsePreview);
+            }
+
             throw new NamesiloServiceException(
                 string.IsNullOrEmpty(detail)
                     ? $"NameSilo API returned code {code}."
@@ -254,4 +265,31 @@ public sealed class NamesiloApiClient : INamesiloApiClient
 
         return apiResponse;
     }
+
+    [LoggerMessage(EventId = 1, Level = LogLevel.Debug, Message = "Listed {RecordCount} NameSilo records for {Domain}")]
+    private partial void LogListedRecords(int recordCount, string domain);
+
+    [LoggerMessage(EventId = 2, Level = LogLevel.Information, Message = "Dry run: add {Type} {Host}.{Domain} -> {Target} ttl={Ttl}")]
+    private partial void LogDryRunAdd(DnsRecordType type, string host, string domain, string target, int ttl);
+
+    [LoggerMessage(EventId = 3, Level = LogLevel.Information, Message = "Dry run: update {RecordId} {Host}.{Domain} ttl={Ttl}")]
+    private partial void LogDryRunUpdate(string recordId, string host, string domain, int ttl);
+
+    [LoggerMessage(EventId = 4, Level = LogLevel.Information, Message = "Dry run: delete {RecordId} from {Domain}")]
+    private partial void LogDryRunDelete(string recordId, string domain);
+
+    [LoggerMessage(EventId = 5, Level = LogLevel.Debug, Message = "NameSilo API request {Operation} domain={Domain}")]
+    private partial void LogApiRequest(string operation, string? domain);
+
+    [LoggerMessage(EventId = 6, Level = LogLevel.Warning, Message = "NameSilo API request failed for {Operation} domain={Domain}")]
+    private partial void LogApiRequestFailed(Exception exception, string operation, string? domain);
+
+    [LoggerMessage(EventId = 7, Level = LogLevel.Warning, Message = "NameSilo API HTTP {StatusCode} for {Operation} domain={Domain}")]
+    private partial void LogApiHttpFailure(int statusCode, string operation, string? domain);
+
+    [LoggerMessage(EventId = 8, Level = LogLevel.Debug, Message = "NameSilo API error response preview: {BodyPreview}")]
+    private partial void LogErrorResponsePreview(string bodyPreview);
+
+    [LoggerMessage(EventId = 9, Level = LogLevel.Warning, Message = "NameSilo API returned code {ReplyCode} detail={Detail} for {Operation} domain={Domain}")]
+    private partial void LogApiReplyFailure(int replyCode, string detail, string operation, string? domain);
 }

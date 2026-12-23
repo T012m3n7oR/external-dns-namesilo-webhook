@@ -55,6 +55,32 @@ public class NamesiloApiJsonTests
     }
 
     [Fact]
+    public void DeserializeResponse_MapsPtrWireTypeToReverseDns()
+    {
+        string body = """
+            {
+              "reply": {
+                "code": 300,
+                "detail": "success",
+                "resource_record": [
+                  {
+                    "record_id": "1",
+                    "type": "PTR",
+                    "host": "1.0.0.127.in-addr.arpa",
+                    "value": "localhost",
+                    "ttl": 3600
+                  }
+                ]
+              }
+            }
+            """;
+
+        NamesiloApiResponse response = NamesiloApiJson.DeserializeResponse(body);
+
+        Assert.Equal(DnsRecordType.ReverseDns, Assert.Single(response.Reply!.ResourceRecords!).RecordType);
+    }
+
+    [Fact]
     public void SerializeListRecordsReply_WritesTypePropertyName()
     {
         string domain = TestData.CreateDomain(_fixture);

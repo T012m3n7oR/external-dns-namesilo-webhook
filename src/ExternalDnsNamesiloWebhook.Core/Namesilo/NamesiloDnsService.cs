@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -15,8 +15,10 @@ using Microsoft.Extensions.Options;
 
 namespace ExternalDnsNamesiloWebhook.Core.Namesilo;
 
-public sealed class NamesiloDnsService : INamesiloDnsService
+public sealed partial class NamesiloDnsService : INamesiloDnsService
 {
+    private const string DnsEndpointOwnershipTxtMarker = "external-dns";
+
     private readonly INamesiloApiClient _apiClient;
     private readonly IOptions<NamesiloOptions> _options;
     private readonly ILogger<NamesiloDnsService> _logger;
@@ -53,10 +55,7 @@ public sealed class NamesiloDnsService : INamesiloDnsService
             {
                 if (!record.RecordType.IsSupported())
                 {
-                    _logger.LogDebug(
-                        "Skipping unsupported NameSilo record type {RecordType} in {Domain}",
-                        record.RecordType,
-                        domain);
+                    LogUnsupportedRecord(record.RecordType, domain);
                     continue;
                 }
 
@@ -69,16 +68,8 @@ public sealed class NamesiloDnsService : INamesiloDnsService
         }
 
         string[] domainFilters = _options.Value.DomainFilter;
-        DnsEndpointLogging.LogSyncSummary(
-            _logger,
-            "NameSilo zone state returned to ExternalDNS",
-            endpoints,
-            domainFilters);
-        DnsEndpointLogging.LogEndpointSet(
-            _logger,
-            LogLevel.Debug,
-            "NameSilo zone state (full)",
-            endpoints);
+        LogSyncSummary("NameSilo zone state returned to ExternalDNS", endpoints, domainFilters);
+        LogEndpointSet(LogLevel.Debug, "NameSilo zone state (full)", endpoints);
 
         return endpoints;
     }
@@ -91,15 +82,11 @@ public sealed class NamesiloDnsService : INamesiloDnsService
 
         if (createCount == 0 && updateCount == 0 && deleteCount == 0)
         {
-            _logger.LogDebug("ApplyChanges: empty change set (no NameSilo API mutations)");
+            LogEmptyChangeSet();
             return;
         }
 
-        _logger.LogInformation(
-            "Applying changes create={Create} update={Update} delete={Delete}",
-            createCount,
-            updateCount,
-            deleteCount);
+        LogApplyingChanges(createCount, updateCount, deleteCount);
 
         LogChanges(changes);
 
@@ -123,22 +110,14 @@ public sealed class NamesiloDnsService : INamesiloDnsService
             await DeleteRecordAsync(endpoint, cancellationToken).ConfigureAwait(false);
         }
 
-        _logger.LogDebug("Applied DNS change batch successfully");
+        LogAppliedChanges();
     }
 
     public IReadOnlyList<DnsEndpoint> AdjustEndpoints(IReadOnlyList<DnsEndpoint> endpoints)
     {
         string[] domainFilters = _options.Value.DomainFilter;
-        DnsEndpointLogging.LogSyncSummary(
-            _logger,
-            "ExternalDNS desired endpoints (from cluster)",
-            endpoints,
-            domainFilters);
-        DnsEndpointLogging.LogEndpointSet(
-            _logger,
-            LogLevel.Debug,
-            "ExternalDNS desired endpoints (from cluster, full)",
-            endpoints);
+        LogSyncSummary("ExternalDNS desired endpoints (from cluster)", endpoints, domainFilters);
+        LogEndpointSet(LogLevel.Debug, "ExternalDNS desired endpoints (from cluster, full)", endpoints);
 
         NamesiloOptions options = _options.Value;
         List<DnsEndpoint> adjusted = [];
@@ -160,13 +139,27 @@ public sealed class NamesiloDnsService : INamesiloDnsService
             adjusted.Add(copy);
         }
 
-        DnsEndpointLogging.LogEndpointSet(
-            _logger,
-            LogLevel.Debug,
-            "ExternalDNS desired endpoints (after TTL adjust)",
-            adjusted);
+        LogEndpointSet(LogLevel.Debug, "ExternalDNS desired endpoints (after TTL adjust)", adjusted);
 
         return adjusted;
+    }
+
+    private static bool IsNotableForSync(DnsEndpoint endpoint, IEnumerable<string> domainFilters)
+    {
+        if (endpoint.RecordType is DnsRecordType.A or DnsRecordType.AAAA)
+        {
+            return DnsNameMapper.DomainFilterMatches(endpoint.DnsName, domainFilters);
+        }
+
+        return endpoint.RecordType == DnsRecordType.TXT &&
+            endpoint.DnsName.Contains(DnsEndpointOwnershipTxtMarker, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string FormatTtl(long recordTtl)
+    {
+        return recordTtl > 0
+            ? recordTtl.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            : "default";
     }
 
     private static DnsEndpoint ToEndpoint(string domain, NamesiloDnsRecord record)
@@ -199,8 +192,8 @@ public sealed class NamesiloDnsService : INamesiloDnsService
 
     private void LogChanges(DnsChanges changes)
     {
-        DnsEndpointLogging.LogEndpointSet(_logger, LogLevel.Debug, "ApplyChanges create", changes.Create);
-        DnsEndpointLogging.LogEndpointSet(_logger, LogLevel.Debug, "ApplyChanges delete", changes.Delete);
+        LogEndpointSet(LogLevel.Debug, "ApplyChanges create", changes.Create);
+        LogEndpointSet(LogLevel.Debug, "ApplyChanges delete", changes.Delete);
 
         for (int index = 0; index < changes.UpdateNew.Count; index++)
         {
@@ -209,12 +202,16 @@ public sealed class NamesiloDnsService : INamesiloDnsService
                 ? changes.UpdateOld[index]
                 : updateNew;
 
-            _logger.LogInformation(
-                "ApplyChanges update: {RecordType} {DnsName} {OldTarget} -> {NewTarget}",
-                updateNew.RecordType,
-                updateNew.DnsName,
-                FormatTarget(updateOld),
-                FormatTarget(updateNew));
+            if (_logger.IsEnabled(LogLevel.Information))
+            {
+                string oldTarget = FormatTarget(updateOld);
+                string newTarget = FormatTarget(updateNew);
+                LogUpdatingRecord(
+                    updateNew.RecordType,
+                    updateNew.DnsName,
+                    oldTarget,
+                    newTarget);
+            }
         }
     }
 
@@ -224,11 +221,16 @@ public sealed class NamesiloDnsService : INamesiloDnsService
         string host = DnsNameMapper.ToRecordHost(domain, endpoint.DnsName);
         int ttl = ResolveTtl(endpoint.RecordTtl);
 
-        _logger.LogInformation(
-            "Creating {Type} {DnsName} -> {Target}",
-            endpoint.RecordType,
-            endpoint.DnsName,
-            DnsLogRedaction.FormatRecordTarget(endpoint.RecordType, DnsNameMapper.PrimaryTarget(endpoint.Targets)));
+        if (_logger.IsEnabled(LogLevel.Information))
+        {
+            string target = DnsLogRedaction.FormatRecordTarget(
+                endpoint.RecordType,
+                DnsNameMapper.PrimaryTarget(endpoint.Targets));
+            LogCreatingRecord(
+                endpoint.RecordType,
+                endpoint.DnsName,
+                target);
+        }
 
         await _apiClient.AddRecordAsync(
             new AddRecordRequest
@@ -254,11 +256,16 @@ public sealed class NamesiloDnsService : INamesiloDnsService
         string host = DnsNameMapper.ToRecordHost(domain, updateNew.DnsName);
         int ttl = ResolveTtl(updateNew.RecordTtl);
 
-        _logger.LogInformation(
-            "Updating {Type} {DnsName} -> {Target}",
-            updateNew.RecordType,
-            updateNew.DnsName,
-            DnsLogRedaction.FormatRecordTarget(updateNew.RecordType, DnsNameMapper.PrimaryTarget(updateNew.Targets)));
+        if (_logger.IsEnabled(LogLevel.Information))
+        {
+            string target = DnsLogRedaction.FormatRecordTarget(
+                updateNew.RecordType,
+                DnsNameMapper.PrimaryTarget(updateNew.Targets));
+            LogUpdatingEndpoint(
+                updateNew.RecordType,
+                updateNew.DnsName,
+                target);
+        }
 
         await _apiClient.UpdateRecordAsync(
             new UpdateRecordRequest
@@ -278,7 +285,10 @@ public sealed class NamesiloDnsService : INamesiloDnsService
         NamesiloDnsRecord existing = await FindRecordAsync(domain, endpoint, cancellationToken)
             .ConfigureAwait(false);
 
-        _logger.LogInformation("Deleting {Type} {DnsName}", endpoint.RecordType, endpoint.DnsName);
+        if (_logger.IsEnabled(LogLevel.Information))
+        {
+            LogDeletingRecord(endpoint.RecordType, endpoint.DnsName);
+        }
 
         await _apiClient.DeleteRecordAsync(
             new DeleteRecordRequest { Domain = domain, RecordId = existing.RecordId },
@@ -338,4 +348,107 @@ public sealed class NamesiloDnsService : INamesiloDnsService
         int ttl = recordTtl > 0 ? (int)recordTtl : _options.Value.DefaultTtl;
         return NamesiloRecordTtl.Normalize(ttl);
     }
+
+    private void LogSyncSummary(
+        string label,
+        IReadOnlyList<DnsEndpoint> endpoints,
+        IEnumerable<string> domainFilters)
+    {
+        if (!_logger.IsEnabled(LogLevel.Information))
+        {
+            return;
+        }
+
+        LogEndpointSummaryInformation(label, endpoints.Count);
+        List<DnsEndpoint> notable = endpoints
+            .Where(endpoint => IsNotableForSync(endpoint, domainFilters))
+            .OrderBy(static endpoint => endpoint.DnsName, StringComparer.Ordinal)
+            .ThenBy(static endpoint => endpoint.RecordType)
+            .ToList();
+
+        foreach (DnsEndpoint endpoint in notable)
+        {
+            if (_logger.IsEnabled(LogLevel.Information))
+            {
+                string target = FormatTarget(endpoint);
+                string ttl = FormatTtl(endpoint.RecordTtl);
+                LogNotableEndpoint(
+                    label,
+                    endpoint.RecordType,
+                    endpoint.DnsName,
+                    target,
+                    ttl);
+            }
+        }
+
+        int omitted = endpoints.Count - notable.Count;
+        if (omitted > 0 && _logger.IsEnabled(LogLevel.Debug))
+        {
+            LogOmittedEndpoints(label, omitted);
+        }
+    }
+
+    private void LogEndpointSet(LogLevel level, string label, IReadOnlyList<DnsEndpoint> endpoints)
+    {
+        if (!_logger.IsEnabled(level))
+        {
+            return;
+        }
+
+        if (level == LogLevel.Debug)
+        {
+            LogEndpointSummaryDebug(label, endpoints.Count);
+        }
+
+        foreach (DnsEndpoint endpoint in endpoints
+                     .OrderBy(static item => item.DnsName, StringComparer.Ordinal)
+                     .ThenBy(static item => item.RecordType))
+        {
+            if (level == LogLevel.Debug && _logger.IsEnabled(LogLevel.Debug))
+            {
+                string target = FormatTarget(endpoint);
+                string ttl = FormatTtl(endpoint.RecordTtl);
+                LogEndpointDebug(label, endpoint.RecordType, endpoint.DnsName, target, ttl);
+            }
+        }
+    }
+
+    [LoggerMessage(EventId = 1, Level = LogLevel.Debug, Message = "Skipping unsupported NameSilo record type {RecordType} in {Domain}")]
+    private partial void LogUnsupportedRecord(DnsRecordType recordType, string domain);
+
+    [LoggerMessage(EventId = 2, Level = LogLevel.Debug, Message = "ApplyChanges: empty change set (no NameSilo API mutations)")]
+    private partial void LogEmptyChangeSet();
+
+    [LoggerMessage(EventId = 3, Level = LogLevel.Information, Message = "Applying changes create={Create} update={Update} delete={Delete}")]
+    private partial void LogApplyingChanges(int create, int update, int delete);
+
+    [LoggerMessage(EventId = 4, Level = LogLevel.Debug, Message = "Applied DNS change batch successfully")]
+    private partial void LogAppliedChanges();
+
+    [LoggerMessage(EventId = 5, Level = LogLevel.Information, Message = "ApplyChanges update: {RecordType} {DnsName} {OldTarget} -> {NewTarget}")]
+    private partial void LogUpdatingRecord(DnsRecordType recordType, string dnsName, string oldTarget, string newTarget);
+
+    [LoggerMessage(EventId = 6, Level = LogLevel.Information, Message = "Creating {Type} {DnsName} -> {Target}")]
+    private partial void LogCreatingRecord(DnsRecordType type, string dnsName, string target);
+
+    [LoggerMessage(EventId = 7, Level = LogLevel.Information, Message = "Updating {Type} {DnsName} -> {Target}")]
+    private partial void LogUpdatingEndpoint(DnsRecordType type, string dnsName, string target);
+
+    [LoggerMessage(EventId = 8, Level = LogLevel.Information, Message = "Deleting {Type} {DnsName}")]
+    private partial void LogDeletingRecord(DnsRecordType type, string dnsName);
+
+    [LoggerMessage(EventId = 9, Level = LogLevel.Information, Message = "{Label}: {EndpointCount} DNS endpoint(s)")]
+    private partial void LogEndpointSummaryInformation(string label, int endpointCount);
+
+    [LoggerMessage(EventId = 10, Level = LogLevel.Information, Message = "{Label} notable: {RecordType} {DnsName} -> {Target} ttl={RecordTtl}")]
+    private partial void LogNotableEndpoint(string label, DnsRecordType recordType, string dnsName, string target, string recordTtl);
+
+    [LoggerMessage(EventId = 11, Level = LogLevel.Debug, Message = "{Label}: {OmittedCount} other endpoint(s) omitted from Information summary")]
+    private partial void LogOmittedEndpoints(string label, int omittedCount);
+
+    [LoggerMessage(EventId = 12, Level = LogLevel.Debug, Message = "{Label}: {EndpointCount} DNS endpoint(s)")]
+    private partial void LogEndpointSummaryDebug(string label, int endpointCount);
+
+    [LoggerMessage(EventId = 13, Level = LogLevel.Debug, Message = "{Label} record: {RecordType} {DnsName} -> {Target} ttl={RecordTtl}")]
+    private partial void LogEndpointDebug(string label, DnsRecordType recordType, string dnsName, string target, string recordTtl);
 }

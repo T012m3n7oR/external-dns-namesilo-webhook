@@ -1,5 +1,5 @@
+using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using ExternalDnsNamesiloWebhook.Core.Constants;
@@ -13,24 +13,27 @@ namespace ExternalDnsNamesiloWebhook.Controllers;
 
 [ApiController]
 [Produces(WebhookMediaTypes.Version1)]
-public sealed class ExternalDnsWebhookController : WebhookControllerBase
+public sealed partial class ExternalDnsWebhookController : WebhookControllerBase
 {
     private readonly INamesiloDnsService _dnsService;
     private readonly ILogger<ExternalDnsWebhookController> _logger;
+    private readonly TimeProvider _timeProvider;
 
     public ExternalDnsWebhookController(
         INamesiloDnsService dnsService,
-        ILogger<ExternalDnsWebhookController> logger)
+        ILogger<ExternalDnsWebhookController> logger,
+        TimeProvider timeProvider)
     {
         _dnsService = dnsService;
         _logger = logger;
+        _timeProvider = timeProvider;
     }
 
     [HttpGet(WebhookPaths.Negotiate)]
     [ProducesResponseType(typeof(DomainFilterResponse), StatusCodes.Status200OK)]
     public IActionResult Negotiate()
     {
-        _logger.LogDebug("ExternalDNS negotiate (domain filter)");
+        LogNegotiated();
         return WebhookOk(_dnsService.GetDomainFilter());
     }
 
@@ -38,12 +41,11 @@ public sealed class ExternalDnsWebhookController : WebhookControllerBase
     [ProducesResponseType(typeof(IReadOnlyList<DnsEndpoint>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetRecordsAsync(CancellationToken cancellationToken)
     {
-        Stopwatch stopwatch = Stopwatch.StartNew();
-        _logger.LogInformation("ExternalDNS list records (NameSilo zone state)");
+        long startTimestamp = _timeProvider.GetTimestamp();
+        LogListingRecords();
         IReadOnlyList<DnsEndpoint> records = await _dnsService.GetRecordsAsync(cancellationToken).ConfigureAwait(false);
-        _logger.LogInformation(
-            "ExternalDNS list records completed in {ElapsedMs}ms",
-            stopwatch.ElapsedMilliseconds);
+        double elapsedMilliseconds = _timeProvider.GetElapsedTime(startTimestamp).TotalMilliseconds;
+        LogListedRecords(elapsedMilliseconds);
         return WebhookOk(records);
     }
 
@@ -64,15 +66,11 @@ public sealed class ExternalDnsWebhookController : WebhookControllerBase
         int changeCount = changes.Create.Count + changes.UpdateNew.Count + changes.Delete.Count;
         if (changeCount > 0)
         {
-            _logger.LogInformation(
-                "ExternalDNS apply DNS changes (create={Create} update={Update} delete={Delete})",
-                changes.Create.Count,
-                changes.UpdateNew.Count,
-                changes.Delete.Count);
+            LogApplyingChanges(changes.Create.Count, changes.UpdateNew.Count, changes.Delete.Count);
         }
         else
         {
-            _logger.LogDebug("ExternalDNS apply DNS changes (empty change set)");
+            LogEmptyChanges();
         }
 
         await _dnsService.ApplyChangesAsync(changes, cancellationToken).ConfigureAwait(false);
@@ -90,9 +88,25 @@ public sealed class ExternalDnsWebhookController : WebhookControllerBase
             return BadRequest();
         }
 
-        _logger.LogInformation(
-            "ExternalDNS adjust endpoints ({EndpointCount} from controller)",
-            endpoints.Count);
+        LogAdjustingEndpoints(endpoints.Count);
         return WebhookOk(_dnsService.AdjustEndpoints(endpoints));
     }
+
+    [LoggerMessage(EventId = 1, Level = LogLevel.Debug, Message = "ExternalDNS negotiate (domain filter)")]
+    private partial void LogNegotiated();
+
+    [LoggerMessage(EventId = 2, Level = LogLevel.Information, Message = "ExternalDNS list records (NameSilo zone state)")]
+    private partial void LogListingRecords();
+
+    [LoggerMessage(EventId = 3, Level = LogLevel.Information, Message = "ExternalDNS list records completed in {ElapsedMs}ms")]
+    private partial void LogListedRecords(double elapsedMs);
+
+    [LoggerMessage(EventId = 4, Level = LogLevel.Information, Message = "ExternalDNS apply DNS changes (create={Create} update={Update} delete={Delete})")]
+    private partial void LogApplyingChanges(int create, int update, int delete);
+
+    [LoggerMessage(EventId = 5, Level = LogLevel.Debug, Message = "ExternalDNS apply DNS changes (empty change set)")]
+    private partial void LogEmptyChanges();
+
+    [LoggerMessage(EventId = 6, Level = LogLevel.Information, Message = "ExternalDNS adjust endpoints ({EndpointCount} from controller)")]
+    private partial void LogAdjustingEndpoints(int endpointCount);
 }
