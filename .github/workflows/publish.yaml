@@ -92,9 +92,9 @@ jobs:
         shell: bash
         run: |
           set +e
-          dotnet test src/ExternalDnsNamesiloWebhook.Tests/ExternalDnsNamesiloWebhook.Tests.csproj --no-build -c Release --verbosity normal --logger "trx;LogFileName=web-tests.trx" --results-directory TestResults
+          dotnet test src/ExternalDnsNamesiloWebhook.Tests/ExternalDnsNamesiloWebhook.Tests.csproj --no-build -c Release --verbosity normal --results-directory TestResults -- --report-trx --report-trx-filename web-tests.trx
           web_status=$?
-          dotnet test src/ExternalDnsNamesiloWebhook.Core.Tests/ExternalDnsNamesiloWebhook.Core.Tests.csproj --no-build -c Release --verbosity normal --logger "trx;LogFileName=core-tests.trx" --results-directory TestResults
+          dotnet test src/ExternalDnsNamesiloWebhook.Core.Tests/ExternalDnsNamesiloWebhook.Core.Tests.csproj --no-build -c Release --verbosity normal --results-directory TestResults -- --report-trx --report-trx-filename core-tests.trx
           core_status=$?
           if [[ $web_status -ne 0 || $core_status -ne 0 ]]; then exit 1; fi
 
