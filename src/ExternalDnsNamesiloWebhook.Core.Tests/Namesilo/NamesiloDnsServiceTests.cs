@@ -18,7 +18,7 @@ using Xunit;
 
 namespace ExternalDnsNamesiloWebhook.Tests.Namesilo;
 
-public class NamesiloDnsServiceTests
+public class NamesiloDnsServiceTests : UnitTestBase<NamesiloDnsService>
 {
     private readonly Fixture _fixture;
     private readonly Mock<INamesiloApiClient> _apiClientMock;
@@ -483,7 +483,7 @@ public class NamesiloDnsServiceTests
         _apiClientMock.Verify();
     }
 
-    private NamesiloDnsService CreateSut()
+    protected override NamesiloDnsService CreateSut()
     {
         return new NamesiloDnsService(
             _apiClientMock.Object,

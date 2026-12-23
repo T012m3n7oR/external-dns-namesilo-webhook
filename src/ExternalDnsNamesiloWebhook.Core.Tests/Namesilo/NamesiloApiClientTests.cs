@@ -9,7 +9,6 @@ using Microsoft.Extensions.Http;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
-using RichardSzalay.MockHttp;
 using System;
 using System.Collections.Generic;
 using System.Net;
@@ -20,10 +19,9 @@ using Xunit;
 
 namespace ExternalDnsNamesiloWebhook.Tests.Namesilo;
 
-public class NamesiloApiClientTests : IDisposable
+public class NamesiloApiClientTests : HttpUnitTestBase<NamesiloApiClient>
 {
     private readonly Fixture _fixture;
-    private readonly TestMockHttpMessageHandler _mockHttp = new();
     private readonly Mock<IHttpClientFactory> _httpClientFactoryMock = new();
     private bool _dryRun;
     private string? _apiKey;
@@ -33,17 +31,12 @@ public class NamesiloApiClientTests : IDisposable
         _fixture = new Fixture();
     }
 
-    public void Dispose()
-    {
-        _mockHttp.Dispose();
-    }
-
     [Fact]
     public async Task ListRecordsAsyncParsesReplyWrapper()
     {
         string domain = TestData.CreateDomain(_fixture);
         NamesiloDnsRecord expected = TestData.CreateNamesiloRecord(_fixture, domain, DnsRecordType.A);
-        _mockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.ListRecords}*")
+        MockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.ListRecords}*")
             .Respond(HttpStatusCode.OK, HttpMediaTypes.ApplicationJson, TestData.BuildListRecordsJson(expected));
         NamesiloApiClient sut = CreateSut();
 
@@ -55,7 +48,7 @@ public class NamesiloApiClientTests : IDisposable
         Assert.Equal(expected.RecordId, records[0].RecordId);
         Assert.Equal(expected.RecordType, records[0].RecordType);
         Assert.Equal(expected.Value, records[0].Value);
-        _mockHttp.VerifyNoOutstandingExpectation();
+        MockHttp.VerifyNoOutstandingExpectation();
     }
 
     [Fact]
@@ -63,7 +56,7 @@ public class NamesiloApiClientTests : IDisposable
     {
         string domain = TestData.CreateDomain(_fixture);
         NamesiloDnsRecord expected = TestData.CreateNamesiloRecord(_fixture, domain, DnsRecordType.TXT);
-        _mockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.ListRecords}*")
+        MockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.ListRecords}*")
             .Respond(HttpStatusCode.OK, HttpMediaTypes.ApplicationJson, TestData.BuildSingleObjectListRecordsJson(expected));
         NamesiloApiClient sut = CreateSut();
 
@@ -73,7 +66,7 @@ public class NamesiloApiClientTests : IDisposable
 
         Assert.Single(records);
         Assert.Equal(expected.RecordId, records[0].RecordId);
-        _mockHttp.VerifyNoOutstandingExpectation();
+        MockHttp.VerifyNoOutstandingExpectation();
     }
 
     [Fact]
@@ -82,7 +75,7 @@ public class NamesiloApiClientTests : IDisposable
         string domain = TestData.CreateDomain(_fixture);
         int errorCode = _fixture.Create<int>() + 301;
         string detail = "DNS modification error";
-        _mockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.AddRecord}*")
+        MockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.AddRecord}*")
             .Respond(HttpStatusCode.OK, HttpMediaTypes.ApplicationJson, TestData.BuildSuccessReplyJson(errorCode, detail));
         NamesiloApiClient sut = CreateSut();
 
@@ -100,14 +93,14 @@ public class NamesiloApiClientTests : IDisposable
 
         Assert.Contains(errorCode.ToString(System.Globalization.CultureInfo.InvariantCulture), exception.Message, StringComparison.Ordinal);
         Assert.Contains(detail, exception.Message, StringComparison.Ordinal);
-        _mockHttp.VerifyNoOutstandingExpectation();
+        MockHttp.VerifyNoOutstandingExpectation();
     }
 
     [Fact]
     public async Task ListRecordsAsyncReturnsEmptyWhenNoRecordsInReply()
     {
         string domain = TestData.CreateDomain(_fixture);
-        _mockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.ListRecords}*")
+        MockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.ListRecords}*")
             .Respond(HttpStatusCode.OK, HttpMediaTypes.ApplicationJson, TestData.BuildSuccessReplyJson(NamesiloDns.SuccessReplyCode));
         NamesiloApiClient sut = CreateSut();
 
@@ -116,7 +109,7 @@ public class NamesiloApiClientTests : IDisposable
             CancellationToken.None);
 
         Assert.Empty(records);
-        _mockHttp.VerifyNoOutstandingExpectation();
+        MockHttp.VerifyNoOutstandingExpectation();
     }
 
     [Fact]
@@ -124,7 +117,7 @@ public class NamesiloApiClientTests : IDisposable
     {
         string domain = TestData.CreateDomain(_fixture);
         NamesiloDnsRecord expected = TestData.CreateNamesiloRecord(_fixture, domain, DnsRecordType.CAA);
-        _mockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.ListRecords}*")
+        MockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.ListRecords}*")
             .Respond(HttpStatusCode.OK, HttpMediaTypes.ApplicationJson, TestData.BuildListRecordsJson(expected));
         NamesiloApiClient sut = CreateSut();
 
@@ -134,21 +127,21 @@ public class NamesiloApiClientTests : IDisposable
 
         Assert.Single(records);
         Assert.Equal(DnsRecordType.CAA, records[0].RecordType);
-        _mockHttp.VerifyNoOutstandingExpectation();
+        MockHttp.VerifyNoOutstandingExpectation();
     }
 
     [Fact]
     public async Task ListRecordsAsyncThrowsWhenHttpRequestFails()
     {
         string domain = TestData.CreateDomain(_fixture);
-        _mockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.ListRecords}*")
+        MockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.ListRecords}*")
             .Respond(HttpStatusCode.BadGateway, HttpMediaTypes.TextPlain, "error");
         NamesiloApiClient sut = CreateSut();
 
         await Assert.ThrowsAsync<NamesiloServiceException>(() =>
             sut.ListRecordsAsync(new ListRecordsRequest { Domain = domain }, CancellationToken.None));
 
-        _mockHttp.VerifyNoOutstandingExpectation();
+        MockHttp.VerifyNoOutstandingExpectation();
     }
 
     [Fact]
@@ -158,7 +151,7 @@ public class NamesiloApiClientTests : IDisposable
         string target = _fixture.Create<string>();
         int ttl = _fixture.Create<int>() + 1;
         string recordId = _fixture.Create<Guid>().ToString("N");
-        _mockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.AddRecord}*")
+        MockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.AddRecord}*")
             .WithQueryString("rrtype", "A")
             .WithQueryString("rrhost", NamesiloDns.ApexRecordHost)
             .WithQueryString("rrvalue", target)
@@ -181,7 +174,7 @@ public class NamesiloApiClientTests : IDisposable
             CancellationToken.None);
 
         Assert.Equal(recordId, actualRecordId);
-        _mockHttp.VerifyNoOutstandingExpectation();
+        MockHttp.VerifyNoOutstandingExpectation();
     }
 
     [Fact]
@@ -203,7 +196,7 @@ public class NamesiloApiClientTests : IDisposable
             CancellationToken.None);
 
         Assert.Equal(NamesiloDns.DryRunRecordId, recordId);
-        _mockHttp.VerifyNoOutstandingExpectation();
+        MockHttp.VerifyNoOutstandingExpectation();
     }
 
     [Fact]
@@ -213,7 +206,7 @@ public class NamesiloApiClientTests : IDisposable
         string recordId = _fixture.Create<Guid>().ToString("N");
         string target = _fixture.Create<string>();
         int ttl = _fixture.Create<int>() + 1;
-        _mockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.UpdateRecord}*")
+        MockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.UpdateRecord}*")
             .WithQueryString("rrid", recordId)
             .Respond(HttpStatusCode.OK, HttpMediaTypes.ApplicationJson, TestData.BuildSuccessReplyJson(NamesiloDns.SuccessReplyCode));
         NamesiloApiClient sut = CreateSut();
@@ -229,7 +222,7 @@ public class NamesiloApiClientTests : IDisposable
             },
             CancellationToken.None);
 
-        _mockHttp.VerifyNoOutstandingExpectation();
+        MockHttp.VerifyNoOutstandingExpectation();
     }
 
     [Fact]
@@ -250,7 +243,7 @@ public class NamesiloApiClientTests : IDisposable
             },
             CancellationToken.None);
 
-        _mockHttp.VerifyNoOutstandingExpectation();
+        MockHttp.VerifyNoOutstandingExpectation();
     }
 
     [Fact]
@@ -258,7 +251,7 @@ public class NamesiloApiClientTests : IDisposable
     {
         string domain = TestData.CreateDomain(_fixture);
         string recordId = _fixture.Create<Guid>().ToString("N");
-        _mockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.DeleteRecord}*")
+        MockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.DeleteRecord}*")
             .WithQueryString("rrid", recordId)
             .Respond(HttpStatusCode.OK, HttpMediaTypes.ApplicationJson, TestData.BuildSuccessReplyJson(NamesiloDns.SuccessReplyCode));
         NamesiloApiClient sut = CreateSut();
@@ -267,7 +260,7 @@ public class NamesiloApiClientTests : IDisposable
             new DeleteRecordRequest { Domain = domain, RecordId = recordId },
             CancellationToken.None);
 
-        _mockHttp.VerifyNoOutstandingExpectation();
+        MockHttp.VerifyNoOutstandingExpectation();
     }
 
     [Fact]
@@ -281,7 +274,7 @@ public class NamesiloApiClientTests : IDisposable
             new DeleteRecordRequest { Domain = domain, RecordId = _fixture.Create<Guid>().ToString("N") },
             CancellationToken.None);
 
-        _mockHttp.VerifyNoOutstandingExpectation();
+        MockHttp.VerifyNoOutstandingExpectation();
     }
 
     [Fact]
@@ -294,10 +287,10 @@ public class NamesiloApiClientTests : IDisposable
         await Assert.ThrowsAsync<NamesiloServiceException>(() =>
             sut.ListRecordsAsync(new ListRecordsRequest { Domain = domain }, CancellationToken.None));
 
-        _mockHttp.VerifyNoOutstandingExpectation();
+        MockHttp.VerifyNoOutstandingExpectation();
     }
 
-    private NamesiloApiClient CreateSut()
+    protected override NamesiloApiClient CreateSut()
     {
         NamesiloOptionsBuilder builder = NamesiloOptionsBuilder.New();
         if (_dryRun)
@@ -320,7 +313,7 @@ public class NamesiloApiClientTests : IDisposable
             .Setup(factory => factory.CreateClient(HttpClientNames.NameSilo))
             .Returns(() =>
             {
-                HttpClient client = _mockHttp.ToHttpClient();
+                HttpClient client = MockHttp.ToHttpClient();
                 client.BaseAddress = new Uri(NamesiloApiDefaults.BaseUrl);
                 return client;
             });
@@ -328,7 +321,4 @@ public class NamesiloApiClientTests : IDisposable
         return new NamesiloApiClient(_httpClientFactoryMock.Object, options, NullLogger<NamesiloApiClient>.Instance);
     }
 
-    private sealed class TestMockHttpMessageHandler : MockHttpMessageHandler
-    {
-    }
 }

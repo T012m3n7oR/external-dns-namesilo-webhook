@@ -1,5 +1,6 @@
 using ExternalDnsNamesiloWebhook.Core.Namesilo;
 using ExternalDnsNamesiloWebhook.Filters;
+using ExternalDnsNamesiloWebhook.Tests.Fixtures;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Abstractions;
@@ -11,7 +12,7 @@ using Xunit;
 
 namespace ExternalDnsNamesiloWebhook.Tests.Filters;
 
-public sealed class NamesiloServiceExceptionFilterTests
+public sealed class NamesiloServiceExceptionFilterTests : UnitTestBase<NamesiloServiceExceptionFilter>
 {
     private readonly FakeLogger<NamesiloServiceExceptionFilter> _logger = new();
 
@@ -34,5 +35,5 @@ public sealed class NamesiloServiceExceptionFilterTests
         Assert.Contains(_logger.Collector.GetSnapshot(), record => record.Exception == exception);
     }
 
-    private NamesiloServiceExceptionFilter CreateSut() => new(_logger);
+    protected override NamesiloServiceExceptionFilter CreateSut() => new(_logger);
 }

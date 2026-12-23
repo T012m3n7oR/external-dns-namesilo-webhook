@@ -9,7 +9,7 @@ using Xunit;
 
 namespace ExternalDnsNamesiloWebhook.Tests.Configuration;
 
-public class NamesiloOptionsPostConfigureTests
+public class NamesiloOptionsPostConfigureTests : UnitTestBase<NamesiloOptionsPostConfigure>
 {
     private readonly Fixture _fixture;
     private readonly FakeLogger<NamesiloOptionsPostConfigure> _logger = new();
@@ -65,7 +65,7 @@ public class NamesiloOptionsPostConfigureTests
         return new ConfigurationBuilder().AddInMemoryCollection(values).Build();
     }
 
-    private NamesiloOptionsPostConfigure CreateSut()
+    protected override NamesiloOptionsPostConfigure CreateSut()
     {
         return new NamesiloOptionsPostConfigure(_configuration, _logger);
     }

@@ -1,11 +1,12 @@
 using ExternalDnsNamesiloWebhook.Controllers;
 using ExternalDnsNamesiloWebhook.Core.Constants;
+using ExternalDnsNamesiloWebhook.Tests.Fixtures;
 using Microsoft.AspNetCore.Mvc;
 using Xunit;
 
 namespace ExternalDnsNamesiloWebhook.Tests.Controllers;
 
-public sealed class HealthControllerTests
+public sealed class HealthControllerTests : UnitTestBase<HealthController>
 {
     [Fact]
     public void GetReturnsPlainTextHealthResponse()
@@ -18,5 +19,5 @@ public sealed class HealthControllerTests
         Assert.Equal(HttpMediaTypes.TextPlain, result.ContentType);
     }
 
-    private HealthController CreateSut() => new();
+    protected override HealthController CreateSut() => new();
 }

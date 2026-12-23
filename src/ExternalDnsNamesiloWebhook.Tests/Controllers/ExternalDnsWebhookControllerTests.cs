@@ -2,6 +2,7 @@ using ExternalDnsNamesiloWebhook.Controllers;
 using ExternalDnsNamesiloWebhook.Core.Constants;
 using ExternalDnsNamesiloWebhook.Core.Contracts.NameSilo;
 using ExternalDnsNamesiloWebhook.Core.Webhook.Models;
+using ExternalDnsNamesiloWebhook.Tests.Fixtures;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
@@ -13,7 +14,7 @@ using Xunit;
 
 namespace ExternalDnsNamesiloWebhook.Tests.Controllers;
 
-public sealed class ExternalDnsWebhookControllerTests
+public sealed class ExternalDnsWebhookControllerTests : UnitTestBase<ExternalDnsWebhookController>
 {
     private readonly Mock<INamesiloDnsService> _dnsService = new();
     private readonly FakeLogger<ExternalDnsWebhookController> _logger = new();
@@ -120,7 +121,7 @@ public sealed class ExternalDnsWebhookControllerTests
         _dnsService.Verify(service => service.AdjustEndpoints(It.IsAny<IReadOnlyList<DnsEndpoint>>()), Times.Once);
     }
 
-    private ExternalDnsWebhookController CreateSut()
+    protected override ExternalDnsWebhookController CreateSut()
     {
         return new ExternalDnsWebhookController(_dnsService.Object, _logger, _timeProvider);
     }
