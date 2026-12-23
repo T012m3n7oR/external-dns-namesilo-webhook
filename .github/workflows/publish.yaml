@@ -82,7 +82,7 @@ jobs:
         uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
           name: dotnet-restore-state
-          path: .
+          path: src
 
       - name: Check vulnerable NuGet packages
         run: dotnet list ExternalDnsNamesiloWebhook.sln package --vulnerable --include-transitive
@@ -150,7 +150,7 @@ jobs:
         uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
           name: dotnet-restore-state
-          path: .
+          path: src
 
       - name: Download .NET build output
         uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
