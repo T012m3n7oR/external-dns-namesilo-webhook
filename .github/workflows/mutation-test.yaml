@@ -1,0 +1,84 @@
+name: Mutation test
+
+on:
+  workflow_call:
+    inputs:
+      project:
+        description: Test project directory containing stryker-config.json
+        required: true
+        type: string
+      artifact-name:
+        description: Artifact name for the generated Stryker report
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+
+jobs:
+  mutate:
+    runs-on: external-dns-namesilo-webhook
+    timeout-minutes: 60
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: "11.0.x"
+
+      - name: Cache NuGet packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.NUGET_PACKAGES }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', '**/*.csproj', 'NuGet.Config', 'nuget.config') }}
+
+      - name: Restore local tools
+        run: dotnet tool restore
+
+      - name: Download restore state
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
+        with:
+          name: dotnet-restore-state
+          path: src
+
+      - name: Run Stryker.NET
+        id: stryker
+        continue-on-error: true
+        working-directory: ${{ inputs.project }}
+        run: |
+          set -o pipefail
+          dotnet tool run dotnet-stryker 2>&1 | tee stryker.log
+
+      - name: Add mutation result to Actions summary
+        if: always()
+        env:
+          PROJECT: ${{ inputs.project }}
+          STRYKER_OUTCOME: ${{ steps.stryker.outcome }}
+          STRYKER_LOG: ${{ github.workspace }}/${{ inputs.project }}/stryker.log
+        run: |
+          score="$(grep -i 'final mutation score is' "$STRYKER_LOG" | tail -n 1 || true)"
+          if [[ -z "$score" ]]; then score="Mutation score unavailable; inspect the report artifact."; fi
+          {
+            echo "## Mutation testing: ${PROJECT}"
+            echo "Stryker result: ${STRYKER_OUTCOME}; ${score}"
+            echo "See the attached HTML report for per mutation details."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload mutation report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ inputs.artifact-name }}
+          path: |
+            ${{ inputs.project }}/StrykerOutput/**
+            ${{ inputs.project }}/stryker.log
+          if-no-files-found: ignore
+          retention-days: 14

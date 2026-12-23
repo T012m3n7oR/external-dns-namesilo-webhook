@@ -1,15 +1,33 @@
-name: Security
+name: Gitleaks
 
 on:
   pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
+      - labeled
   push:
     branches:
       - main
       - 'renovate/**'
+    tags:
+      - "v*"
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      no_cache:
+        description: Force a full container rebuild
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
   pull-requests: write
+  security-events: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -17,7 +35,6 @@ concurrency:
 
 jobs:
   gitleaks:
-    name: Gitleaks
     runs-on: external-dns-namesilo-webhook
     timeout-minutes: 60
     steps:
@@ -26,7 +43,21 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Capture workflow settings
+        id: settings
+        env:
+          NO_CACHE: ${{ inputs.no_cache || contains(github.event.pull_request.labels.*.name, 'ci/no-cache') }}
+        run: echo "${NO_CACHE}" > gitleaks-context.txt
+
       - name: Scan for secrets
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload workflow settings
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: gitleaks-context
+          path: gitleaks-context.txt
+          retention-days: 1

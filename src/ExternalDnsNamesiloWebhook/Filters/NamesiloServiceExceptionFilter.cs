@@ -1,3 +1,4 @@
+using System;
 using ExternalDnsNamesiloWebhook.Core.Namesilo;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -6,7 +7,8 @@ using Microsoft.Extensions.Logging;
 
 namespace ExternalDnsNamesiloWebhook.Filters;
 
-public sealed class NamesiloServiceExceptionFilter : IExceptionFilter
+/// <summary>Converts NameSilo service exceptions to HTTP responses.</summary>
+public sealed partial class NamesiloServiceExceptionFilter : IExceptionFilter
 {
     private readonly ILogger<NamesiloServiceExceptionFilter> _logger;
 
@@ -22,8 +24,11 @@ public sealed class NamesiloServiceExceptionFilter : IExceptionFilter
             return;
         }
 
-        _logger.LogError(context.Exception, "NameSilo service error: {Message}", exception.Message);
+        LogServiceException(context.Exception, exception.Message);
         context.Result = new StatusCodeResult(StatusCodes.Status500InternalServerError);
         context.ExceptionHandled = true;
     }
+
+    [LoggerMessage(EventId = 1, Level = LogLevel.Error, Message = "NameSilo service error: {Message}")]
+    private partial void LogServiceException(Exception exception, string message);
 }
