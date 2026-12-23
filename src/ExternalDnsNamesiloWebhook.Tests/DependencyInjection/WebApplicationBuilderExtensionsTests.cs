@@ -1,7 +1,9 @@
 using ExternalDnsNamesiloWebhook.DependencyInjection;
 using ExternalDnsNamesiloWebhook.Filters;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using System;
 using Xunit;
 
@@ -24,5 +26,12 @@ public sealed class WebApplicationBuilderExtensionsTests
             builder.Services,
             descriptor => descriptor.ServiceType == typeof(NamesiloServiceExceptionFilter)
                 && descriptor.Lifetime == ServiceLifetime.Scoped);
+
+        using ServiceProvider serviceProvider = builder.Services.BuildServiceProvider();
+        MvcOptions options = serviceProvider.GetRequiredService<IOptions<MvcOptions>>().Value;
+        Assert.Contains(
+            options.Filters,
+            filter => filter is ServiceFilterAttribute attribute
+                && attribute.ServiceType == typeof(NamesiloServiceExceptionFilter));
     }
 }
