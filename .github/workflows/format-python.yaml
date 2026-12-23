@@ -1,21 +1,11 @@
 name: Python format
 
 on:
-  pull_request:
-    paths:
-      - "**/*.py"
-      - ".github/actions/setup-ci-python/action.yml"
-      - "tools/requirements-ci.txt"
-      - ".github/workflows/format-python.yaml"
-  push:
-    branches:
-      - main
-      - 'renovate/**'
-    paths:
-      - "**/*.py"
-      - ".github/actions/setup-ci-python/action.yml"
-      - "tools/requirements-ci.txt"
-      - ".github/workflows/format-python.yaml"
+  workflow_run:
+    workflows:
+      - Gitleaks
+    types:
+      - completed
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && github.run_id) || github.ref }}
@@ -26,11 +16,15 @@ permissions:
 
 jobs:
   python:
+    if: github.event.workflow_run.conclusion == 'success'
     runs-on: external-dns-namesilo-webhook
     timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
 
       - name: Set up cached CI Python
         uses: ./.github/actions/setup-ci-python
