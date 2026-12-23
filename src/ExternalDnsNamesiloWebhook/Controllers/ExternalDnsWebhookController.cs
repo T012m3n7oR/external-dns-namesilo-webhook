@@ -11,9 +11,9 @@ using Microsoft.Extensions.Logging;
 
 namespace ExternalDnsNamesiloWebhook.Controllers;
 
+/// <summary>Handles the ExternalDNS webhook API.</summary>
 [ApiController]
 [Produces(WebhookMediaTypes.Version1)]
-/// <summary>Handles the ExternalDNS webhook API.</summary>
 public sealed partial class ExternalDnsWebhookController : WebhookControllerBase
 {
     private readonly INamesiloDnsService _dnsService;
