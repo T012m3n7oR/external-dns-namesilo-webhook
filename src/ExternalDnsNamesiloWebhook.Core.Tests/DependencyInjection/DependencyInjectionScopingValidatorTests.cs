@@ -1,10 +1,10 @@
 using ExternalDnsNamesiloWebhook.Core.DependencyInjection;
-using ExternalDnsNamesiloWebhook.Tests.Fixtures.Compliance;
+using ExternalDnsNamesiloWebhook.Core.Tests.Fixtures.Compliance;
 using Microsoft.Extensions.DependencyInjection;
 using System;
 using Xunit;
 
-namespace ExternalDnsNamesiloWebhook.Tests.Compliance;
+namespace ExternalDnsNamesiloWebhook.Core.Tests.DependencyInjection;
 
 public class DependencyInjectionScopingValidatorTests
 {

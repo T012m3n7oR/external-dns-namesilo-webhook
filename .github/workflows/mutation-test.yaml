@@ -46,7 +46,7 @@ jobs:
           STRYKER_OUTCOME: ${{ steps.stryker.outcome }}
           STRYKER_LOG: ${{ github.workspace }}/${{ inputs.project }}/stryker.log
         run: |
-          score="$(grep -E 'Final mutation score' "$STRYKER_LOG" | tail -n 1 || true)"
+          score="$(grep -i 'final mutation score is' "$STRYKER_LOG" | tail -n 1 || true)"
           if [[ -z "$score" ]]; then score="Mutation score unavailable; inspect the report artifact."; fi
           {
             echo "## Mutation testing: ${PROJECT}"

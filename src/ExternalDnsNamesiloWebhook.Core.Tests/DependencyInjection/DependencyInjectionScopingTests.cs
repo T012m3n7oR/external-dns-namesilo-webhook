@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using System.Collections.Generic;
 using Xunit;
 
-namespace ExternalDnsNamesiloWebhook.Tests.Compliance;
+namespace ExternalDnsNamesiloWebhook.Core.Tests.DependencyInjection;
 
 /// <summary>
 /// Validates that the same DI scoping validation that runs when Core services are registered
