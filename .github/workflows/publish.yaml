@@ -33,8 +33,10 @@ on:
         default: false
 
 permissions:
+  checks: write
   contents: read
   packages: write
+  security-events: write
 
 env:
   REGISTRY: ghcr.io
@@ -60,7 +62,7 @@ jobs:
         env:
           DOTNET_INSTALL_DIR: ${{ runner.temp }}/.dotnet
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: "11.0.x"
 
       - name: Restore
         run: dotnet restore ExternalDnsNamesiloWebhook.sln
@@ -87,7 +89,32 @@ jobs:
         run: dotnet build ExternalDnsNamesiloWebhook.sln --no-restore -c Release
 
       - name: Test
-        run: dotnet test --project src/ExternalDnsNamesiloWebhook.Tests/ExternalDnsNamesiloWebhook.Tests.csproj --no-build -c Release --verbosity normal
+        shell: bash
+        run: |
+          set +e
+          dotnet test src/ExternalDnsNamesiloWebhook.Tests/ExternalDnsNamesiloWebhook.Tests.csproj --no-build -c Release --verbosity normal --logger "trx;LogFileName=web-tests.trx" --results-directory TestResults
+          web_status=$?
+          dotnet test src/ExternalDnsNamesiloWebhook.Core.Tests/ExternalDnsNamesiloWebhook.Core.Tests.csproj --no-build -c Release --verbosity normal --logger "trx;LogFileName=core-tests.trx" --results-directory TestResults
+          core_status=$?
+          if [[ $web_status -ne 0 || $core_status -ne 0 ]]; then exit 1; fi
+
+      - name: Publish test results
+        if: always()
+        uses: dorny/test-reporter@dc3a92680fcc15842eef52e8c4606ea7ce6bd3f3 # v2.1.1
+        with:
+          name: .NET test results
+          path: TestResults/*.trx
+          reporter: dotnet-trx
+          fail-on-error: false
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: test-results
+          path: TestResults/*.trx
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Extract metadata
         id: meta
@@ -195,6 +222,30 @@ jobs:
             --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL \
             --format json \
             --output trivy-results.json
+
+      - name: Convert Trivy results to SARIF
+        if: always() && hashFiles('trivy-results.json') != ''
+        run: trivy convert --format sarif --output trivy-results.sarif trivy-results.json
+
+      - name: Upload Trivy SARIF to code scanning
+        if: >-
+          always() && hashFiles('trivy-results.sarif') != '' &&
+          (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063 # v3
+        with:
+          sarif_file: trivy-results.sarif
+          category: trivy-image
+
+      - name: Upload Trivy report artifact
+        if: always() && hashFiles('trivy-results.json') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: trivy-image-report
+          path: |
+            trivy-results.json
+            trivy-results.sarif
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Report all Trivy findings and enforce severity gate
         shell: bash

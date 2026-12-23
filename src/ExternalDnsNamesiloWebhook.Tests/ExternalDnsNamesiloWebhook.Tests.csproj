@@ -2,6 +2,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest-Recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <CodeAnalysisTreatWarningsAsErrors>true</CodeAnalysisTreatWarningsAsErrors>
     <TargetFramework>net$(NETCoreAppMaximumVersion)</TargetFramework>
     <OutputType>Exe</OutputType>
     <ImplicitUsings>disable</ImplicitUsings>
@@ -38,7 +42,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\ExternalDnsNamesiloWebhook\ExternalDnsNamesiloWebhook.csproj" />
-    <ProjectReference Include="..\ExternalDnsNamesiloWebhook.Core\ExternalDnsNamesiloWebhook.Core.csproj" />
   </ItemGroup>
 
 </Project>
