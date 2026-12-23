@@ -20,7 +20,7 @@ using Xunit;
 
 namespace ExternalDnsNamesiloWebhook.Tests.Namesilo;
 
-public class NamesiloApiClientTests
+public class NamesiloApiClientTests : IDisposable
 {
     private readonly Fixture _fixture;
     private readonly TestMockHttpMessageHandler _mockHttp = new();
@@ -31,6 +31,11 @@ public class NamesiloApiClientTests
     public NamesiloApiClientTests()
     {
         _fixture = new Fixture();
+    }
+
+    public void Dispose()
+    {
+        _mockHttp.Dispose();
     }
 
     [Fact]
