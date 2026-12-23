@@ -22,10 +22,6 @@ namespace ExternalDnsNamesiloWebhook.Tests.Namesilo;
 
 public class NamesiloApiClientTests
 {
-    private sealed class TestMockHttpMessageHandler : MockHttpMessageHandler
-    {
-    }
-
     private readonly Fixture _fixture;
     private readonly TestMockHttpMessageHandler _mockHttp = new();
     private readonly Mock<IHttpClientFactory> _httpClientFactoryMock = new();
@@ -187,7 +183,7 @@ public class NamesiloApiClientTests
     public async Task AddRecordAsyncDryRunDoesNotCallHttp()
     {
         string domain = TestData.CreateDomain(_fixture);
-                _dryRun = true;
+        _dryRun = true;
         NamesiloApiClient sut = CreateSut();
 
         string recordId = await sut.AddRecordAsync(
@@ -235,7 +231,7 @@ public class NamesiloApiClientTests
     public async Task UpdateRecordAsyncDryRunDoesNotCallHttp()
     {
         string domain = TestData.CreateDomain(_fixture);
-                _dryRun = true;
+        _dryRun = true;
         NamesiloApiClient sut = CreateSut();
 
         await sut.UpdateRecordAsync(
@@ -273,7 +269,7 @@ public class NamesiloApiClientTests
     public async Task DeleteRecordAsyncDryRunDoesNotCallHttp()
     {
         string domain = TestData.CreateDomain(_fixture);
-                _dryRun = true;
+        _dryRun = true;
         NamesiloApiClient sut = CreateSut();
 
         await sut.DeleteRecordAsync(
@@ -325,5 +321,9 @@ public class NamesiloApiClientTests
             });
 
         return new NamesiloApiClient(_httpClientFactoryMock.Object, options, NullLogger<NamesiloApiClient>.Instance);
+    }
+
+    private sealed class TestMockHttpMessageHandler : MockHttpMessageHandler
+    {
     }
 }

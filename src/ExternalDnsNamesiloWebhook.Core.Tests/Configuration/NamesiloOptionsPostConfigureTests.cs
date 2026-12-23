@@ -12,8 +12,8 @@ namespace ExternalDnsNamesiloWebhook.Tests.Configuration;
 public class NamesiloOptionsPostConfigureTests
 {
     private readonly Fixture _fixture;
-    private IConfiguration _configuration = new ConfigurationBuilder().Build();
     private readonly FakeLogger<NamesiloOptionsPostConfigure> _logger = new();
+    private IConfiguration _configuration = new ConfigurationBuilder().Build();
 
     public NamesiloOptionsPostConfigureTests()
     {
@@ -60,13 +60,13 @@ public class NamesiloOptionsPostConfigureTests
         Assert.Contains(_logger.Collector.GetSnapshot(), record => record.Level == Microsoft.Extensions.Logging.LogLevel.Error);
     }
 
-    private NamesiloOptionsPostConfigure CreateSut()
-    {
-        return new NamesiloOptionsPostConfigure(_configuration, _logger);
-    }
-
     private static IConfiguration CreateConfiguration(Dictionary<string, string?> values)
     {
         return new ConfigurationBuilder().AddInMemoryCollection(values).Build();
+    }
+
+    private NamesiloOptionsPostConfigure CreateSut()
+    {
+        return new NamesiloOptionsPostConfigure(_configuration, _logger);
     }
 }

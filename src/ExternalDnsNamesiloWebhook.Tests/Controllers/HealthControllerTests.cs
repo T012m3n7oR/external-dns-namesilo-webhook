@@ -7,8 +7,6 @@ namespace ExternalDnsNamesiloWebhook.Tests.Controllers;
 
 public sealed class HealthControllerTests
 {
-    private HealthController CreateSut() => new();
-
     [Fact]
     public void GetReturnsPlainTextHealthResponse()
     {
@@ -19,4 +17,6 @@ public sealed class HealthControllerTests
         Assert.Equal(HealthConstants.OkBody, result.Content);
         Assert.Equal(HttpMediaTypes.TextPlain, result.ContentType);
     }
+
+    private HealthController CreateSut() => new();
 }

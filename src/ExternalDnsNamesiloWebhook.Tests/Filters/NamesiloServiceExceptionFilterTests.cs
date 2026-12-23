@@ -15,8 +15,6 @@ public sealed class NamesiloServiceExceptionFilterTests
 {
     private readonly FakeLogger<NamesiloServiceExceptionFilter> _logger = new();
 
-    private NamesiloServiceExceptionFilter CreateSut() => new(_logger);
-
     [Fact]
     public void OnExceptionLogsServiceErrorThroughTypedLogger()
     {
@@ -35,4 +33,6 @@ public sealed class NamesiloServiceExceptionFilterTests
         Assert.True(context.ExceptionHandled);
         Assert.Contains(_logger.Collector.GetSnapshot(), record => record.Exception == exception);
     }
+
+    private NamesiloServiceExceptionFilter CreateSut() => new(_logger);
 }
