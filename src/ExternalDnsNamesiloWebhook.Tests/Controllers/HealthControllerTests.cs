@@ -7,10 +7,12 @@ namespace ExternalDnsNamesiloWebhook.Tests.Controllers;
 
 public sealed class HealthControllerTests
 {
+    private HealthController CreateSut() => new();
+
     [Fact]
     public void GetReturnsPlainTextHealthResponse()
     {
-        HealthController controller = new();
+        HealthController controller = CreateSut();
 
         ContentResult result = controller.Get();
 

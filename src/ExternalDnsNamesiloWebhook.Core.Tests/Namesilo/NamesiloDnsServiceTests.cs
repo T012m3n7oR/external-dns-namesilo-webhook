@@ -7,8 +7,6 @@ using ExternalDnsNamesiloWebhook.Core.Namesilo;
 using ExternalDnsNamesiloWebhook.Core.Namesilo.Models;
 using ExternalDnsNamesiloWebhook.Core.Webhook.Models;
 using ExternalDnsNamesiloWebhook.Tests.Fixtures;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -24,6 +22,8 @@ public class NamesiloDnsServiceTests
 {
     private readonly Fixture _fixture;
     private readonly Mock<INamesiloApiClient> _apiClientMock;
+    private readonly FakeLogger<NamesiloDnsService> _logger = new();
+    private NamesiloOptions _options = NamesiloOptionsBuilder.New().Build();
 
     public NamesiloDnsServiceTests()
     {
@@ -35,16 +35,14 @@ public class NamesiloDnsServiceTests
     public void AdjustEndpointsLogsNotableRecordsThroughTypedLogger()
     {
         string domain = TestData.CreateDomain(_fixture);
-        FakeLogger<NamesiloDnsService> logger = new();
-        NamesiloDnsService sut = CreateSut(
-            NamesiloOptionsBuilder.New().WithDomainFilter(domain).Build(),
-            logger);
+        _options = NamesiloOptionsBuilder.New().WithDomainFilter(domain).Build();
+        NamesiloDnsService sut = CreateSut();
         DnsEndpoint endpoint = TestData.CreateARecord(_fixture, domain);
 
         sut.AdjustEndpoints([endpoint]);
 
         Assert.Contains(
-            logger.Collector.GetSnapshot(),
+            _logger.Collector.GetSnapshot(),
             record => record.Message.Contains("notable", StringComparison.Ordinal));
     }
 
@@ -53,7 +51,8 @@ public class NamesiloDnsServiceTests
     {
         int defaultTtl = TestData.CreateNameSiloRecordTtl(_fixture);
         string domain = TestData.CreateDomain(_fixture);
-        NamesiloDnsService sut = CreateSut(NamesiloOptionsBuilder.New().WithDefaultTtl(defaultTtl).Build());
+        _options = NamesiloOptionsBuilder.New().WithDefaultTtl(defaultTtl).Build();
+        NamesiloDnsService sut = CreateSut();
         DnsEndpoint input = TestData.CreateARecord(_fixture, domain, recordTtl: 0);
 
         IReadOnlyList<DnsEndpoint> adjusted = sut.AdjustEndpoints([input]);
@@ -66,8 +65,8 @@ public class NamesiloDnsServiceTests
     {
         int invalidTtl = TestData.CreateBelowNameSiloRecordTtl(_fixture);
         string domain = TestData.CreateDomain(_fixture);
-        NamesiloDnsService sut = CreateSut(
-            NamesiloOptionsBuilder.New().WithDefaultTtl(TestData.CreateBelowNameSiloRecordTtl(_fixture)).Build());
+        _options = NamesiloOptionsBuilder.New().WithDefaultTtl(TestData.CreateBelowNameSiloRecordTtl(_fixture)).Build();
+        NamesiloDnsService sut = CreateSut();
         DnsEndpoint input = TestData.CreateARecord(_fixture, domain, recordTtl: invalidTtl);
 
         IReadOnlyList<DnsEndpoint> adjusted = sut.AdjustEndpoints([input]);
@@ -80,7 +79,8 @@ public class NamesiloDnsServiceTests
     {
         int invalidTtl = TestData.CreateAboveNameSiloRecordTtl(_fixture);
         string domain = TestData.CreateDomain(_fixture);
-        NamesiloDnsService sut = CreateSut(NamesiloOptionsBuilder.New().Build());
+        _options = NamesiloOptionsBuilder.New().Build();
+        NamesiloDnsService sut = CreateSut();
         DnsEndpoint input = TestData.CreateARecord(_fixture, domain, recordTtl: invalidTtl);
 
         IReadOnlyList<DnsEndpoint> adjusted = sut.AdjustEndpoints([input]);
@@ -108,7 +108,8 @@ public class NamesiloDnsServiceTests
             .ReturnsAsync(recordId)
             .Verifiable();
 
-        NamesiloDnsService sut = CreateSut(NamesiloOptionsBuilder.New().WithDomainFilter(domain).Build());
+        _options = NamesiloOptionsBuilder.New().WithDomainFilter(domain).Build();
+        NamesiloDnsService sut = CreateSut();
 
         await sut.ApplyChangesAsync(DnsChangesBuilder.CreateOnly(endpoint), CancellationToken.None);
 
@@ -119,7 +120,8 @@ public class NamesiloDnsServiceTests
     public void GetDomainFilterReturnsConfiguredDomains()
     {
         string domain = TestData.CreateDomain(_fixture);
-        NamesiloDnsService sut = CreateSut(NamesiloOptionsBuilder.New().WithDomainFilter(domain).Build());
+        _options = NamesiloOptionsBuilder.New().WithDomainFilter(domain).Build();
+        NamesiloDnsService sut = CreateSut();
 
         DomainFilterResponse filter = sut.GetDomainFilter();
 
@@ -139,7 +141,8 @@ public class NamesiloDnsServiceTests
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync([supported, unsupported]);
 
-        NamesiloDnsService sut = CreateSut(NamesiloOptionsBuilder.New().WithDomainFilter(domain).Build());
+        _options = NamesiloOptionsBuilder.New().WithDomainFilter(domain).Build();
+        NamesiloDnsService sut = CreateSut();
 
         IReadOnlyList<DnsEndpoint> records = await sut.GetRecordsAsync(CancellationToken.None);
 
@@ -166,7 +169,8 @@ public class NamesiloDnsServiceTests
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync([nestedCname]);
 
-        NamesiloDnsService sut = CreateSut(NamesiloOptionsBuilder.New().WithDomainFilter(domain).Build());
+        _options = NamesiloOptionsBuilder.New().WithDomainFilter(domain).Build();
+        NamesiloDnsService sut = CreateSut();
 
         IReadOnlyList<DnsEndpoint> records = await sut.GetRecordsAsync(CancellationToken.None);
 
@@ -202,7 +206,8 @@ public class NamesiloDnsServiceTests
                 It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
 
-        NamesiloDnsService sut = CreateSut(NamesiloOptionsBuilder.New().WithDomainFilter(domain).Build());
+        _options = NamesiloOptionsBuilder.New().WithDomainFilter(domain).Build();
+        NamesiloDnsService sut = CreateSut();
 
         DnsEndpoint deleteEndpoint = TestData.CreateDnsEndpoint(_fixture, dnsName, DnsRecordType.TXT, target, existing.Ttl);
 
@@ -246,8 +251,8 @@ public class NamesiloDnsServiceTests
             .Verifiable();
 
         int defaultTtl = TestData.CreateNameSiloRecordTtl(_fixture);
-        NamesiloDnsService sut = CreateSut(
-            NamesiloOptionsBuilder.New().WithDomainFilter(domain).WithDefaultTtl(defaultTtl).Build());
+        _options = NamesiloOptionsBuilder.New().WithDomainFilter(domain).WithDefaultTtl(defaultTtl).Build();
+        NamesiloDnsService sut = CreateSut();
 
         DnsEndpoint updateOld = TestData.CreateARecord(_fixture, domain, oldTarget);
         DnsEndpoint updateNew = TestData.CreateARecord(_fixture, domain, newTarget);
@@ -279,7 +284,8 @@ public class NamesiloDnsServiceTests
             .ReturnsAsync(_fixture.Create<Guid>().ToString("N"))
             .Verifiable();
 
-        NamesiloDnsService sut = CreateSut(NamesiloOptionsBuilder.New().WithDomainFilter(domain).Build());
+        _options = NamesiloOptionsBuilder.New().WithDomainFilter(domain).Build();
+        NamesiloDnsService sut = CreateSut();
 
         await sut.ApplyChangesAsync(DnsChangesBuilder.CreateOnly(endpoint), CancellationToken.None);
 
@@ -292,7 +298,8 @@ public class NamesiloDnsServiceTests
         string domain = TestData.CreateDomain(_fixture);
         string otherDomain = TestData.CreateDomain(_fixture);
         DnsEndpoint endpoint = TestData.CreateARecord(_fixture, otherDomain);
-        NamesiloDnsService sut = CreateSut(NamesiloOptionsBuilder.New().WithDomainFilter(domain).Build());
+        _options = NamesiloOptionsBuilder.New().WithDomainFilter(domain).Build();
+        NamesiloDnsService sut = CreateSut();
 
         await Assert.ThrowsAsync<NamesiloServiceException>(() =>
             sut.ApplyChangesAsync(DnsChangesBuilder.CreateOnly(endpoint), CancellationToken.None));
@@ -310,7 +317,8 @@ public class NamesiloDnsServiceTests
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);
 
-        NamesiloDnsService sut = CreateSut(NamesiloOptionsBuilder.New().WithDomainFilter(domain).Build());
+        _options = NamesiloOptionsBuilder.New().WithDomainFilter(domain).Build();
+        NamesiloDnsService sut = CreateSut();
 
         await Assert.ThrowsAsync<NamesiloServiceException>(() =>
             sut.ApplyChangesAsync(DnsChangesBuilder.DeleteOnly(deleteEndpoint), CancellationToken.None));
@@ -335,8 +343,8 @@ public class NamesiloDnsServiceTests
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync([secondRecord]);
 
-        NamesiloDnsService sut = CreateSut(
-            NamesiloOptionsBuilder.New().WithDomainFilter(firstDomain, secondDomain).Build());
+        _options = NamesiloOptionsBuilder.New().WithDomainFilter(firstDomain, secondDomain).Build();
+        NamesiloDnsService sut = CreateSut();
 
         IReadOnlyList<DnsEndpoint> records = await sut.GetRecordsAsync(CancellationToken.None);
 
@@ -373,7 +381,8 @@ public class NamesiloDnsServiceTests
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync([nestedCname]);
 
-        NamesiloDnsService sut = CreateSut(NamesiloOptionsBuilder.New().WithDomainFilter(domain).Build());
+        _options = NamesiloOptionsBuilder.New().WithDomainFilter(domain).Build();
+        NamesiloDnsService sut = CreateSut();
 
         IReadOnlyList<DnsEndpoint> records = await sut.GetRecordsAsync(CancellationToken.None);
 
@@ -387,15 +396,13 @@ public class NamesiloDnsServiceTests
     public async Task ApplyChangesAsyncLogsChangeBatchCounts()
     {
         string domain = TestData.CreateDomain(_fixture);
-        FakeLogger<NamesiloDnsService> logger = new();
-        NamesiloDnsService sut = CreateSut(
-            NamesiloOptionsBuilder.New().WithDomainFilter(domain).Build(),
-            logger);
+        _options = NamesiloOptionsBuilder.New().WithDomainFilter(domain).Build();
+        NamesiloDnsService sut = CreateSut();
 
         await sut.ApplyChangesAsync(DnsChangesBuilder.Empty(), CancellationToken.None);
 
         Assert.Contains(
-            logger.Collector.GetSnapshot(),
+            _logger.Collector.GetSnapshot(),
             record => record.Message.Contains("empty change set", StringComparison.Ordinal));
     }
 
@@ -423,7 +430,8 @@ public class NamesiloDnsServiceTests
                 It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
 
-        NamesiloDnsService sut = CreateSut(NamesiloOptionsBuilder.New().WithDomainFilter(domain).Build());
+        _options = NamesiloOptionsBuilder.New().WithDomainFilter(domain).Build();
+        NamesiloDnsService sut = CreateSut();
         DnsEndpoint deleteEndpoint = TestData.CreateARecord(_fixture, domain, target);
 
         await sut.ApplyChangesAsync(DnsChangesBuilder.DeleteOnly(deleteEndpoint), CancellationToken.None);
@@ -442,7 +450,8 @@ public class NamesiloDnsServiceTests
         int defaultTtl = TestData.CreateNameSiloRecordTtl(_fixture);
         int explicitTtl = TestData.CreateNameSiloRecordTtl(_fixture);
         string domain = TestData.CreateDomain(_fixture);
-        NamesiloDnsService sut = CreateSut(NamesiloOptionsBuilder.New().WithDefaultTtl(defaultTtl).Build());
+        _options = NamesiloOptionsBuilder.New().WithDefaultTtl(defaultTtl).Build();
+        NamesiloDnsService sut = CreateSut();
         DnsEndpoint input = TestData.CreateARecord(_fixture, domain, recordTtl: explicitTtl);
 
         IReadOnlyList<DnsEndpoint> adjusted = sut.AdjustEndpoints([input]);
@@ -466,20 +475,19 @@ public class NamesiloDnsServiceTests
             .ReturnsAsync(recordId)
             .Verifiable();
 
-        NamesiloDnsService sut = CreateSut(NamesiloOptionsBuilder.New().WithDomainFilter(domain).Build());
+        _options = NamesiloOptionsBuilder.New().WithDomainFilter(domain).Build();
+        NamesiloDnsService sut = CreateSut();
 
         await sut.ApplyChangesAsync(DnsChangesBuilder.CreateOnly(endpoint), CancellationToken.None);
 
         _apiClientMock.Verify();
     }
 
-    private NamesiloDnsService CreateSut(
-        NamesiloOptions options,
-        ILogger<NamesiloDnsService>? logger = null)
+    private NamesiloDnsService CreateSut()
     {
         return new NamesiloDnsService(
             _apiClientMock.Object,
-            Options.Create(options),
-            logger ?? NullLogger<NamesiloDnsService>.Instance);
+            Options.Create(_options),
+            _logger);
     }
 }

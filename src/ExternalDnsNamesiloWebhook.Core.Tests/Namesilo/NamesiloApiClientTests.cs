@@ -22,7 +22,15 @@ namespace ExternalDnsNamesiloWebhook.Tests.Namesilo;
 
 public class NamesiloApiClientTests
 {
+    private sealed class TestMockHttpMessageHandler : MockHttpMessageHandler
+    {
+    }
+
     private readonly Fixture _fixture;
+    private readonly TestMockHttpMessageHandler _mockHttp = new();
+    private readonly Mock<IHttpClientFactory> _httpClientFactoryMock = new();
+    private bool _dryRun;
+    private string? _apiKey;
 
     public NamesiloApiClientTests()
     {
@@ -34,10 +42,9 @@ public class NamesiloApiClientTests
     {
         string domain = TestData.CreateDomain(_fixture);
         NamesiloDnsRecord expected = TestData.CreateNamesiloRecord(_fixture, domain, DnsRecordType.A);
-        MockHttpMessageHandler mockHttp = new();
-        mockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.ListRecords}*")
+        _mockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.ListRecords}*")
             .Respond(HttpStatusCode.OK, HttpMediaTypes.ApplicationJson, TestData.BuildListRecordsJson(expected));
-        NamesiloApiClient sut = CreateSut(mockHttp);
+        NamesiloApiClient sut = CreateSut();
 
         IReadOnlyList<NamesiloDnsRecord> records = await sut.ListRecordsAsync(
             new ListRecordsRequest { Domain = domain },
@@ -47,7 +54,7 @@ public class NamesiloApiClientTests
         Assert.Equal(expected.RecordId, records[0].RecordId);
         Assert.Equal(expected.RecordType, records[0].RecordType);
         Assert.Equal(expected.Value, records[0].Value);
-        mockHttp.VerifyNoOutstandingExpectation();
+        _mockHttp.VerifyNoOutstandingExpectation();
     }
 
     [Fact]
@@ -55,10 +62,9 @@ public class NamesiloApiClientTests
     {
         string domain = TestData.CreateDomain(_fixture);
         NamesiloDnsRecord expected = TestData.CreateNamesiloRecord(_fixture, domain, DnsRecordType.TXT);
-        MockHttpMessageHandler mockHttp = new();
-        mockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.ListRecords}*")
+        _mockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.ListRecords}*")
             .Respond(HttpStatusCode.OK, HttpMediaTypes.ApplicationJson, TestData.BuildSingleObjectListRecordsJson(expected));
-        NamesiloApiClient sut = CreateSut(mockHttp);
+        NamesiloApiClient sut = CreateSut();
 
         IReadOnlyList<NamesiloDnsRecord> records = await sut.ListRecordsAsync(
             new ListRecordsRequest { Domain = domain },
@@ -66,7 +72,7 @@ public class NamesiloApiClientTests
 
         Assert.Single(records);
         Assert.Equal(expected.RecordId, records[0].RecordId);
-        mockHttp.VerifyNoOutstandingExpectation();
+        _mockHttp.VerifyNoOutstandingExpectation();
     }
 
     [Fact]
@@ -75,10 +81,9 @@ public class NamesiloApiClientTests
         string domain = TestData.CreateDomain(_fixture);
         int errorCode = _fixture.Create<int>() + 301;
         string detail = "DNS modification error";
-        MockHttpMessageHandler mockHttp = new();
-        mockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.AddRecord}*")
+        _mockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.AddRecord}*")
             .Respond(HttpStatusCode.OK, HttpMediaTypes.ApplicationJson, TestData.BuildSuccessReplyJson(errorCode, detail));
-        NamesiloApiClient sut = CreateSut(mockHttp);
+        NamesiloApiClient sut = CreateSut();
 
         NamesiloServiceException exception = await Assert.ThrowsAsync<NamesiloServiceException>(() =>
             sut.AddRecordAsync(
@@ -94,24 +99,23 @@ public class NamesiloApiClientTests
 
         Assert.Contains(errorCode.ToString(System.Globalization.CultureInfo.InvariantCulture), exception.Message, StringComparison.Ordinal);
         Assert.Contains(detail, exception.Message, StringComparison.Ordinal);
-        mockHttp.VerifyNoOutstandingExpectation();
+        _mockHttp.VerifyNoOutstandingExpectation();
     }
 
     [Fact]
     public async Task ListRecordsAsyncReturnsEmptyWhenNoRecordsInReply()
     {
         string domain = TestData.CreateDomain(_fixture);
-        MockHttpMessageHandler mockHttp = new();
-        mockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.ListRecords}*")
+        _mockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.ListRecords}*")
             .Respond(HttpStatusCode.OK, HttpMediaTypes.ApplicationJson, TestData.BuildSuccessReplyJson(NamesiloDns.SuccessReplyCode));
-        NamesiloApiClient sut = CreateSut(mockHttp);
+        NamesiloApiClient sut = CreateSut();
 
         IReadOnlyList<NamesiloDnsRecord> records = await sut.ListRecordsAsync(
             new ListRecordsRequest { Domain = domain },
             CancellationToken.None);
 
         Assert.Empty(records);
-        mockHttp.VerifyNoOutstandingExpectation();
+        _mockHttp.VerifyNoOutstandingExpectation();
     }
 
     [Fact]
@@ -119,10 +123,9 @@ public class NamesiloApiClientTests
     {
         string domain = TestData.CreateDomain(_fixture);
         NamesiloDnsRecord expected = TestData.CreateNamesiloRecord(_fixture, domain, DnsRecordType.CAA);
-        MockHttpMessageHandler mockHttp = new();
-        mockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.ListRecords}*")
+        _mockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.ListRecords}*")
             .Respond(HttpStatusCode.OK, HttpMediaTypes.ApplicationJson, TestData.BuildListRecordsJson(expected));
-        NamesiloApiClient sut = CreateSut(mockHttp);
+        NamesiloApiClient sut = CreateSut();
 
         IReadOnlyList<NamesiloDnsRecord> records = await sut.ListRecordsAsync(
             new ListRecordsRequest { Domain = domain },
@@ -130,22 +133,21 @@ public class NamesiloApiClientTests
 
         Assert.Single(records);
         Assert.Equal(DnsRecordType.CAA, records[0].RecordType);
-        mockHttp.VerifyNoOutstandingExpectation();
+        _mockHttp.VerifyNoOutstandingExpectation();
     }
 
     [Fact]
     public async Task ListRecordsAsyncThrowsWhenHttpRequestFails()
     {
         string domain = TestData.CreateDomain(_fixture);
-        MockHttpMessageHandler mockHttp = new();
-        mockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.ListRecords}*")
+        _mockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.ListRecords}*")
             .Respond(HttpStatusCode.BadGateway, HttpMediaTypes.TextPlain, "error");
-        NamesiloApiClient sut = CreateSut(mockHttp);
+        NamesiloApiClient sut = CreateSut();
 
         await Assert.ThrowsAsync<NamesiloServiceException>(() =>
             sut.ListRecordsAsync(new ListRecordsRequest { Domain = domain }, CancellationToken.None));
 
-        mockHttp.VerifyNoOutstandingExpectation();
+        _mockHttp.VerifyNoOutstandingExpectation();
     }
 
     [Fact]
@@ -155,8 +157,7 @@ public class NamesiloApiClientTests
         string target = _fixture.Create<string>();
         int ttl = _fixture.Create<int>() + 1;
         string recordId = _fixture.Create<Guid>().ToString("N");
-        MockHttpMessageHandler mockHttp = new();
-        mockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.AddRecord}*")
+        _mockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.AddRecord}*")
             .WithQueryString("rrtype", "A")
             .WithQueryString("rrhost", NamesiloDns.ApexRecordHost)
             .WithQueryString("rrvalue", target)
@@ -165,7 +166,7 @@ public class NamesiloApiClientTests
                 HttpStatusCode.OK,
                 HttpMediaTypes.ApplicationJson,
                 TestData.BuildAddRecordSuccessJson(recordId));
-        NamesiloApiClient sut = CreateSut(mockHttp);
+        NamesiloApiClient sut = CreateSut();
 
         string actualRecordId = await sut.AddRecordAsync(
             new AddRecordRequest
@@ -179,15 +180,15 @@ public class NamesiloApiClientTests
             CancellationToken.None);
 
         Assert.Equal(recordId, actualRecordId);
-        mockHttp.VerifyNoOutstandingExpectation();
+        _mockHttp.VerifyNoOutstandingExpectation();
     }
 
     [Fact]
     public async Task AddRecordAsyncDryRunDoesNotCallHttp()
     {
         string domain = TestData.CreateDomain(_fixture);
-        MockHttpMessageHandler mockHttp = new();
-        NamesiloApiClient sut = CreateSut(mockHttp, dryRun: true);
+                _dryRun = true;
+        NamesiloApiClient sut = CreateSut();
 
         string recordId = await sut.AddRecordAsync(
             new AddRecordRequest
@@ -201,7 +202,7 @@ public class NamesiloApiClientTests
             CancellationToken.None);
 
         Assert.Equal(NamesiloDns.DryRunRecordId, recordId);
-        mockHttp.VerifyNoOutstandingExpectation();
+        _mockHttp.VerifyNoOutstandingExpectation();
     }
 
     [Fact]
@@ -211,11 +212,10 @@ public class NamesiloApiClientTests
         string recordId = _fixture.Create<Guid>().ToString("N");
         string target = _fixture.Create<string>();
         int ttl = _fixture.Create<int>() + 1;
-        MockHttpMessageHandler mockHttp = new();
-        mockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.UpdateRecord}*")
+        _mockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.UpdateRecord}*")
             .WithQueryString("rrid", recordId)
             .Respond(HttpStatusCode.OK, HttpMediaTypes.ApplicationJson, TestData.BuildSuccessReplyJson(NamesiloDns.SuccessReplyCode));
-        NamesiloApiClient sut = CreateSut(mockHttp);
+        NamesiloApiClient sut = CreateSut();
 
         await sut.UpdateRecordAsync(
             new UpdateRecordRequest
@@ -228,15 +228,15 @@ public class NamesiloApiClientTests
             },
             CancellationToken.None);
 
-        mockHttp.VerifyNoOutstandingExpectation();
+        _mockHttp.VerifyNoOutstandingExpectation();
     }
 
     [Fact]
     public async Task UpdateRecordAsyncDryRunDoesNotCallHttp()
     {
         string domain = TestData.CreateDomain(_fixture);
-        MockHttpMessageHandler mockHttp = new();
-        NamesiloApiClient sut = CreateSut(mockHttp, dryRun: true);
+                _dryRun = true;
+        NamesiloApiClient sut = CreateSut();
 
         await sut.UpdateRecordAsync(
             new UpdateRecordRequest
@@ -249,7 +249,7 @@ public class NamesiloApiClientTests
             },
             CancellationToken.None);
 
-        mockHttp.VerifyNoOutstandingExpectation();
+        _mockHttp.VerifyNoOutstandingExpectation();
     }
 
     [Fact]
@@ -257,75 +257,73 @@ public class NamesiloApiClientTests
     {
         string domain = TestData.CreateDomain(_fixture);
         string recordId = _fixture.Create<Guid>().ToString("N");
-        MockHttpMessageHandler mockHttp = new();
-        mockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.DeleteRecord}*")
+        _mockHttp.Expect(HttpMethod.Get, $"*{NamesiloApiOperations.DeleteRecord}*")
             .WithQueryString("rrid", recordId)
             .Respond(HttpStatusCode.OK, HttpMediaTypes.ApplicationJson, TestData.BuildSuccessReplyJson(NamesiloDns.SuccessReplyCode));
-        NamesiloApiClient sut = CreateSut(mockHttp);
+        NamesiloApiClient sut = CreateSut();
 
         await sut.DeleteRecordAsync(
             new DeleteRecordRequest { Domain = domain, RecordId = recordId },
             CancellationToken.None);
 
-        mockHttp.VerifyNoOutstandingExpectation();
+        _mockHttp.VerifyNoOutstandingExpectation();
     }
 
     [Fact]
     public async Task DeleteRecordAsyncDryRunDoesNotCallHttp()
     {
         string domain = TestData.CreateDomain(_fixture);
-        MockHttpMessageHandler mockHttp = new();
-        NamesiloApiClient sut = CreateSut(mockHttp, dryRun: true);
+                _dryRun = true;
+        NamesiloApiClient sut = CreateSut();
 
         await sut.DeleteRecordAsync(
             new DeleteRecordRequest { Domain = domain, RecordId = _fixture.Create<Guid>().ToString("N") },
             CancellationToken.None);
 
-        mockHttp.VerifyNoOutstandingExpectation();
+        _mockHttp.VerifyNoOutstandingExpectation();
     }
 
     [Fact]
     public async Task ListRecordsAsyncThrowsWhenApiKeyMissing()
     {
         string domain = TestData.CreateDomain(_fixture);
-        MockHttpMessageHandler mockHttp = new();
-        NamesiloApiClient sut = CreateSut(mockHttp, apiKey: string.Empty);
+        _apiKey = string.Empty;
+        NamesiloApiClient sut = CreateSut();
 
         await Assert.ThrowsAsync<NamesiloServiceException>(() =>
             sut.ListRecordsAsync(new ListRecordsRequest { Domain = domain }, CancellationToken.None));
 
-        mockHttp.VerifyNoOutstandingExpectation();
+        _mockHttp.VerifyNoOutstandingExpectation();
     }
 
-    private NamesiloApiClient CreateSut(MockHttpMessageHandler mockHttp, bool dryRun = false, string? apiKey = null)
+    private NamesiloApiClient CreateSut()
     {
         NamesiloOptionsBuilder builder = NamesiloOptionsBuilder.New();
-        if (dryRun)
+        if (_dryRun)
         {
             builder.WithDryRun();
         }
 
-        if (apiKey == string.Empty)
+        if (_apiKey == string.Empty)
         {
             builder.WithoutApiKey();
         }
-        else if (apiKey != null)
+        else if (_apiKey != null)
         {
-            builder.WithApiKey(apiKey);
+            builder.WithApiKey(_apiKey);
         }
 
         IOptions<NamesiloOptions> options = Options.Create(builder.Build());
 
-        Mock<IHttpClientFactory> httpClientFactoryMock = new();
-        httpClientFactoryMock
+        _httpClientFactoryMock
             .Setup(factory => factory.CreateClient(HttpClientNames.NameSilo))
             .Returns(() =>
             {
-                HttpClient client = mockHttp.ToHttpClient();
+                HttpClient client = _mockHttp.ToHttpClient();
                 client.BaseAddress = new Uri(NamesiloApiDefaults.BaseUrl);
                 return client;
             });
 
-        return new NamesiloApiClient(httpClientFactoryMock.Object, options, NullLogger<NamesiloApiClient>.Instance);
+        return new NamesiloApiClient(_httpClientFactoryMock.Object, options, NullLogger<NamesiloApiClient>.Instance);
     }
 }

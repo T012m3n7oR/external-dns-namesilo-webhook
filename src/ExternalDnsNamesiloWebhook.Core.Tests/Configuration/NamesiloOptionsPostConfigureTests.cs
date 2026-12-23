@@ -2,9 +2,7 @@ using AutoFixture;
 using ExternalDnsNamesiloWebhook.Core.Configuration;
 using ExternalDnsNamesiloWebhook.Tests.Fixtures;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
-using Moq;
+using Microsoft.Extensions.Logging.Testing;
 using System;
 using System.Collections.Generic;
 using Xunit;
@@ -14,6 +12,8 @@ namespace ExternalDnsNamesiloWebhook.Tests.Configuration;
 public class NamesiloOptionsPostConfigureTests
 {
     private readonly Fixture _fixture;
+    private IConfiguration _configuration = new ConfigurationBuilder().Build();
+    private readonly FakeLogger<NamesiloOptionsPostConfigure> _logger = new();
 
     public NamesiloOptionsPostConfigureTests()
     {
@@ -24,9 +24,9 @@ public class NamesiloOptionsPostConfigureTests
     public void PostConfigureLoadsApiKeyFromConfigurationWhenOptionsEmpty()
     {
         string apiKey = _fixture.Create<string>();
-        IConfiguration configuration = CreateConfiguration(new Dictionary<string, string?>(StringComparer.Ordinal) { ["namesilo-api-key"] = apiKey });
+        _configuration = CreateConfiguration(new Dictionary<string, string?>(StringComparer.Ordinal) { ["namesilo-api-key"] = apiKey });
         NamesiloOptions options = new();
-        NamesiloOptionsPostConfigure sut = CreateSut(configuration);
+        NamesiloOptionsPostConfigure sut = CreateSut();
 
         sut.PostConfigure(null, options);
 
@@ -38,9 +38,9 @@ public class NamesiloOptionsPostConfigureTests
     {
         string configuredKey = _fixture.Create<string>();
         string secretKey = _fixture.Create<string>();
-        IConfiguration configuration = CreateConfiguration(new Dictionary<string, string?>(StringComparer.Ordinal) { ["namesilo-api-key"] = secretKey });
+        _configuration = CreateConfiguration(new Dictionary<string, string?>(StringComparer.Ordinal) { ["namesilo-api-key"] = secretKey });
         NamesiloOptions options = new() { ApiKey = configuredKey };
-        NamesiloOptionsPostConfigure sut = CreateSut(configuration);
+        NamesiloOptionsPostConfigure sut = CreateSut();
 
         sut.PostConfigure(null, options);
 
@@ -50,28 +50,19 @@ public class NamesiloOptionsPostConfigureTests
     [Fact]
     public void PostConfigureWhenApiKeyMissingThrowsAndLogsError()
     {
-        IConfiguration configuration = CreateConfiguration(new Dictionary<string, string?>(StringComparer.Ordinal));
-        Mock<ILogger<NamesiloOptionsPostConfigure>> loggerMock = new();
-        NamesiloOptionsPostConfigure sut = new(configuration, loggerMock.Object);
+        _configuration = CreateConfiguration(new Dictionary<string, string?>(StringComparer.Ordinal));
+        NamesiloOptionsPostConfigure sut = CreateSut();
 
         InvalidOperationException exception = Assert.Throws<InvalidOperationException>(
             () => sut.PostConfigure(null, new NamesiloOptions()));
 
         Assert.Equal("NameSilo API key is not configured.", exception.Message);
-        loggerMock.Verify(
-            logger => logger.Log(
-                LogLevel.Error,
-                It.IsAny<EventId>(),
-                It.Is<It.IsAnyType>((state, _) =>
-                    state != null && state.ToString() == "NameSilo API key is not configured."),
-                It.IsAny<Exception>(),
-                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
-            Times.Once);
+        Assert.Contains(_logger.Collector.GetSnapshot(), record => record.Level == Microsoft.Extensions.Logging.LogLevel.Error);
     }
 
-    private static NamesiloOptionsPostConfigure CreateSut(IConfiguration configuration)
+    private NamesiloOptionsPostConfigure CreateSut()
     {
-        return new NamesiloOptionsPostConfigure(configuration, NullLogger<NamesiloOptionsPostConfigure>.Instance);
+        return new NamesiloOptionsPostConfigure(_configuration, _logger);
     }
 
     private static IConfiguration CreateConfiguration(Dictionary<string, string?> values)

@@ -13,10 +13,13 @@ namespace ExternalDnsNamesiloWebhook.Tests.Filters;
 
 public sealed class NamesiloServiceExceptionFilterTests
 {
+    private readonly FakeLogger<NamesiloServiceExceptionFilter> _logger = new();
+
+    private NamesiloServiceExceptionFilter CreateSut() => new(_logger);
+
     [Fact]
     public void OnExceptionLogsServiceErrorThroughTypedLogger()
     {
-        FakeLogger<NamesiloServiceExceptionFilter> logger = new();
         NamesiloServiceException exception = new("API request failed.");
         ExceptionContext context = new(
             new ActionContext(new DefaultHttpContext(), new RouteData(), new ActionDescriptor()),
@@ -24,12 +27,12 @@ public sealed class NamesiloServiceExceptionFilterTests
         {
             Exception = exception,
         };
-        NamesiloServiceExceptionFilter filter = new(logger);
+        NamesiloServiceExceptionFilter filter = CreateSut();
 
         filter.OnException(context);
 
         Assert.Equal(500, ((StatusCodeResult)context.Result!).StatusCode);
         Assert.True(context.ExceptionHandled);
-        Assert.Contains(logger.Collector.GetSnapshot(), record => record.Exception == exception);
+        Assert.Contains(_logger.Collector.GetSnapshot(), record => record.Exception == exception);
     }
 }

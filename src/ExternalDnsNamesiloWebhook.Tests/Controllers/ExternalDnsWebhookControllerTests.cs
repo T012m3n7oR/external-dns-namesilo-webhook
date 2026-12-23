@@ -15,50 +15,47 @@ namespace ExternalDnsNamesiloWebhook.Tests.Controllers;
 
 public sealed class ExternalDnsWebhookControllerTests
 {
+    private readonly Mock<INamesiloDnsService> _dnsService = new();
+    private readonly FakeLogger<ExternalDnsWebhookController> _logger = new();
+    private readonly FakeTimeProvider _timeProvider = new();
+
     [Fact]
     public void NegotiateReturnsDomainFilterAsWebhookJson()
     {
         DomainFilterResponse domainFilter = new() { Filters = ["example.test"] };
-        FakeLogger<ExternalDnsWebhookController> logger = new();
-        Mock<INamesiloDnsService> dnsService = new();
-        dnsService.Setup(service => service.GetDomainFilter()).Returns(domainFilter);
-        ExternalDnsWebhookController controller = new(dnsService.Object, logger, new FakeTimeProvider());
+        _dnsService.Setup(service => service.GetDomainFilter()).Returns(domainFilter);
+        ExternalDnsWebhookController controller = CreateSut();
 
         JsonResult result = Assert.IsType<JsonResult>(controller.Negotiate());
 
         Assert.Same(domainFilter, result.Value);
         Assert.Equal(WebhookMediaTypes.Version1, result.ContentType);
-        Assert.Contains(logger.Collector.GetSnapshot(), record => record.Message.Contains("negotiate", System.StringComparison.Ordinal));
+        Assert.Contains(_logger.Collector.GetSnapshot(), record => record.Message.Contains("negotiate", System.StringComparison.Ordinal));
     }
 
     [Fact]
     public async Task GetRecordsLogsElapsedTimeFromTimeProvider()
     {
-        FakeTimeProvider timeProvider = new();
-        FakeLogger<ExternalDnsWebhookController> logger = new();
-        Mock<INamesiloDnsService> dnsService = new();
-        dnsService.Setup(service => service.GetRecordsAsync(It.IsAny<CancellationToken>()))
+        _dnsService.Setup(service => service.GetRecordsAsync(It.IsAny<CancellationToken>()))
             .Returns(() =>
             {
-                timeProvider.Advance(System.TimeSpan.FromMilliseconds(321));
+                _timeProvider.Advance(System.TimeSpan.FromMilliseconds(321));
                 return Task.FromResult<IReadOnlyList<DnsEndpoint>>([]);
             });
 
-        ExternalDnsWebhookController controller = new(dnsService.Object, logger, timeProvider);
+        ExternalDnsWebhookController controller = CreateSut();
 
         JsonResult result = Assert.IsType<JsonResult>(await controller.GetRecordsAsync(CancellationToken.None));
 
-        Assert.Empty(Assert.IsType<IReadOnlyList<DnsEndpoint>>(result.Value));
-        Assert.Contains(logger.Collector.GetSnapshot(), record => record.Message.Contains("list records (NameSilo", System.StringComparison.Ordinal));
-        Assert.Contains("321ms", logger.LatestRecord!.Message, System.StringComparison.Ordinal);
-        dnsService.Verify(service => service.GetRecordsAsync(CancellationToken.None), Times.Once);
+        Assert.Empty(Assert.IsAssignableFrom<IReadOnlyList<DnsEndpoint>>(result.Value));
+        Assert.Contains(_logger.Collector.GetSnapshot(), record => record.Message.Contains("list records (NameSilo", System.StringComparison.Ordinal));
+        Assert.Contains("321ms", _logger.LatestRecord!.Message, System.StringComparison.Ordinal);
+        _dnsService.Verify(service => service.GetRecordsAsync(CancellationToken.None), Times.Once);
     }
 
     [Fact]
     public async Task ApplyChangesAsyncWithChangesCallsServiceAndReturnsNoContent()
     {
-        FakeLogger<ExternalDnsWebhookController> logger = new();
-        Mock<INamesiloDnsService> dnsService = new();
         DnsEndpoint endpoint = new();
         DnsChanges changes = new()
         {
@@ -66,45 +63,42 @@ public sealed class ExternalDnsWebhookControllerTests
             UpdateNew = [endpoint],
             Delete = [endpoint],
         };
-        ExternalDnsWebhookController controller = new(dnsService.Object, logger, new FakeTimeProvider());
+        ExternalDnsWebhookController controller = CreateSut();
 
         IActionResult result = await controller.ApplyChangesAsync(changes, CancellationToken.None);
 
         Assert.IsType<NoContentResult>(result);
-        Assert.Contains(logger.Collector.GetSnapshot(), record => record.Message.Contains("create=1 update=1 delete=1", System.StringComparison.Ordinal));
-        dnsService.Verify(service => service.ApplyChangesAsync(changes, CancellationToken.None), Times.Once);
+        Assert.Contains(_logger.Collector.GetSnapshot(), record => record.Message.Contains("create=1 update=1 delete=1", System.StringComparison.Ordinal));
+        _dnsService.Verify(service => service.ApplyChangesAsync(changes, CancellationToken.None), Times.Once);
     }
 
     [Fact]
     public async Task ApplyChangesAsyncWithoutMutationsLogsEmptyChangeSet()
     {
-        FakeLogger<ExternalDnsWebhookController> logger = new();
-        Mock<INamesiloDnsService> dnsService = new();
-        ExternalDnsWebhookController controller = new(dnsService.Object, logger, new FakeTimeProvider());
+        ExternalDnsWebhookController controller = CreateSut();
 
         IActionResult result = await controller.ApplyChangesAsync(new DnsChanges(), CancellationToken.None);
 
         Assert.IsType<NoContentResult>(result);
-        Assert.Contains(logger.Collector.GetSnapshot(), record => record.Message.Contains("empty change set", System.StringComparison.Ordinal));
-        dnsService.Verify(service => service.ApplyChangesAsync(It.IsAny<DnsChanges>(), CancellationToken.None), Times.Once);
+        Assert.Contains(_logger.Collector.GetSnapshot(), record => record.Message.Contains("empty change set", System.StringComparison.Ordinal));
+        _dnsService.Verify(service => service.ApplyChangesAsync(It.IsAny<DnsChanges>(), CancellationToken.None), Times.Once);
     }
 
     [Fact]
     public async Task ApplyChangesAsyncWithoutChangesReturnsBadRequest()
     {
-        Mock<INamesiloDnsService> dnsService = new();
-        ExternalDnsWebhookController controller = CreateController(dnsService.Object);
+        ExternalDnsWebhookController controller = CreateSut();
 
         IActionResult result = await controller.ApplyChangesAsync(null, CancellationToken.None);
 
         Assert.IsType<BadRequestResult>(result);
-        dnsService.VerifyNoOtherCalls();
+        _dnsService.VerifyNoOtherCalls();
     }
 
     [Fact]
     public void AdjustEndpointsWithoutEndpointsReturnsBadRequest()
     {
-        ExternalDnsWebhookController controller = CreateController(Mock.Of<INamesiloDnsService>());
+        ExternalDnsWebhookController controller = CreateSut();
 
         IActionResult result = controller.AdjustEndpoints(null);
 
@@ -115,21 +109,19 @@ public sealed class ExternalDnsWebhookControllerTests
     public void AdjustEndpointsReturnsAdjustedEndpointsAsWebhookJson()
     {
         IReadOnlyList<DnsEndpoint> expected = [];
-        FakeLogger<ExternalDnsWebhookController> logger = new();
-        Mock<INamesiloDnsService> dnsService = new();
-        dnsService.Setup(service => service.AdjustEndpoints(It.IsAny<IReadOnlyList<DnsEndpoint>>())).Returns(expected);
-        ExternalDnsWebhookController controller = new(dnsService.Object, logger, new FakeTimeProvider());
+        _dnsService.Setup(service => service.AdjustEndpoints(It.IsAny<IReadOnlyList<DnsEndpoint>>())).Returns(expected);
+        ExternalDnsWebhookController controller = CreateSut();
 
         JsonResult result = Assert.IsType<JsonResult>(controller.AdjustEndpoints([]));
 
         Assert.Same(expected, result.Value);
         Assert.Equal(WebhookMediaTypes.Version1, result.ContentType);
-        Assert.Contains(logger.Collector.GetSnapshot(), record => record.Message.Contains("adjust endpoints", System.StringComparison.Ordinal));
-        dnsService.Verify(service => service.AdjustEndpoints(It.IsAny<IReadOnlyList<DnsEndpoint>>()), Times.Once);
+        Assert.Contains(_logger.Collector.GetSnapshot(), record => record.Message.Contains("adjust endpoints", System.StringComparison.Ordinal));
+        _dnsService.Verify(service => service.AdjustEndpoints(It.IsAny<IReadOnlyList<DnsEndpoint>>()), Times.Once);
     }
 
-    private static ExternalDnsWebhookController CreateController(INamesiloDnsService dnsService)
+    private ExternalDnsWebhookController CreateSut()
     {
-        return new ExternalDnsWebhookController(dnsService, new FakeLogger<ExternalDnsWebhookController>(), new FakeTimeProvider());
+        return new ExternalDnsWebhookController(_dnsService.Object, _logger, _timeProvider);
     }
 }
