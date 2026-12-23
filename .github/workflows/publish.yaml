@@ -16,6 +16,7 @@ on:
       - ".github/workflows/mutation-test.yaml"
       - "src/**"
       - ".github/workflows/publish.yaml"
+      - ".github/workflows/security.yaml"
   pull_request:
     types:
       - opened
@@ -40,22 +41,125 @@ permissions:
 env:
   REGISTRY: ghcr.io
   BUILDX_BUILDER: homelab-buildkit
+  NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event.action != 'labeled' || contains(github.event.pull_request.labels.*.name, 'ci/no-cache') }}
 
 jobs:
-  build:
+  restore:
     if: >-
       github.event_name != 'pull_request' ||
       github.event.action != 'labeled' ||
       contains(github.event.pull_request.labels.*.name, 'ci/no-cache')
-    runs-on: external-dns-namesilo-webhook
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: "11.0.x"
+
+      - name: Cache NuGet packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.NUGET_PACKAGES }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', '**/*.csproj', 'NuGet.Config', 'nuget.config') }}
+
+      - name: Restore solution
+        run: dotnet restore ExternalDnsNamesiloWebhook.sln
+
+      - name: Upload restore state
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dotnet-restore-state
+          path: |
+            src/**/obj/**
+          if-no-files-found: error
+          retention-days: 1
+
+  build:
+    needs: restore
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.action != 'labeled' ||
+      contains(github.event.pull_request.labels.*.name, 'ci/no-cache')
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
+      actions: read
       contents: read
       security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: "11.0.x"
+
+      - name: Cache NuGet packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.NUGET_PACKAGES }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', '**/*.csproj', 'NuGet.Config', 'nuget.config') }}
+
+      - name: Download restore state
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
+        with:
+          name: dotnet-restore-state
+          path: .
+
+      - name: Check vulnerable NuGet packages
+        run: dotnet list ExternalDnsNamesiloWebhook.sln package --vulnerable --include-transitive
+
+      - name: Format
+        run: dotnet format ExternalDnsNamesiloWebhook.sln --verify-no-changes --no-restore
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@107d1bed955603d0450c957e04541fd3660ec063 # v3
+        with:
+          languages: csharp
+          build-mode: manual
+
+      - name: Build .NET solution
+        run: dotnet build ExternalDnsNamesiloWebhook.sln --no-restore -c Release
+
+      - name: Analyze with CodeQL
+        uses: github/codeql-action/analyze@107d1bed955603d0450c957e04541fd3660ec063 # v3
+        with:
+          category: "/language:csharp"
+
+      - name: Upload .NET build output
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dotnet-build-output
+          path: src/**/bin/Release/**
+          if-no-files-found: error
+          retention-days: 1
+
+  test:
+    needs: build
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.action != 'labeled' ||
+      contains(github.event.pull_request.labels.*.name, 'ci/no-cache')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: src/ExternalDnsNamesiloWebhook.Tests/ExternalDnsNamesiloWebhook.Tests.csproj
+            name: web
+          - project: src/ExternalDnsNamesiloWebhook.Core.Tests/ExternalDnsNamesiloWebhook.Core.Tests.csproj
+            name: core
+    runs-on: external-dns-namesilo-webhook
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      checks: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -66,25 +170,117 @@ jobs:
         with:
           dotnet-version: "11.0.x"
 
-      - name: Restore
-        run: dotnet restore ExternalDnsNamesiloWebhook.sln
+      - name: Cache NuGet packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.NUGET_PACKAGES }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', '**/*.csproj', 'NuGet.Config', 'nuget.config') }}
 
-      - name: Check vulnerable NuGet packages
-        run: dotnet list ExternalDnsNamesiloWebhook.sln package --vulnerable --include-transitive
+      - name: Download restore state
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
+        with:
+          name: dotnet-restore-state
+          path: .
 
-      - name: Format
-        run: dotnet format ExternalDnsNamesiloWebhook.sln --verify-no-changes --no-restore
-
-      - name: Build .NET solution
-        run: dotnet build ExternalDnsNamesiloWebhook.sln --no-restore -c Release
-
-      - name: Upload .NET build output
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - name: Download .NET build output
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
           name: dotnet-build-output
-          path: src/**/bin/Release/**
+          path: src
+
+      - name: Restore test executable permission
+        shell: bash
+        run: chmod u+x "$(dirname '${{ matrix.project }}')/bin/Release/net11.0/$(basename '${{ matrix.project }}' .csproj)"
+
+      - name: Test ${{ matrix.name }}
+        run: dotnet test "${{ matrix.project }}" --no-build --no-restore -c Release --verbosity normal --results-directory TestResults -- --report-trx --report-trx-filename "${{ matrix.name }}-tests.trx" --coverlet --coverlet-output-format cobertura
+
+      - name: Add coverage summary
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          import sys
+          import xml.etree.ElementTree as ET
+
+          reports = sorted(Path("TestResults").glob("coverage.cobertura.*.xml"))
+          if not reports:
+              print("No Coverlet Cobertura report was generated.", file=sys.stderr)
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+                  summary.write("## Coverage\n\nCoverlet did not generate a report for this test project.\n")
+              sys.exit(1)
+
+          root = ET.parse(reports[-1]).getroot()
+          lines_valid = int(root.attrib.get("lines-valid", "0"))
+          lines_covered = int(root.attrib.get("lines-covered", "0"))
+          branches_valid = int(root.attrib.get("branches-valid", "0"))
+          branches_covered = int(root.attrib.get("branches-covered", "0"))
+          line_rate = float(root.attrib.get("line-rate", "0")) * 100
+          branch_rate = float(root.attrib.get("branch-rate", "0")) * 100
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write("## Coverage\n\n")
+              summary.write("| Metric | Covered | Total | Rate |\n| --- | ---: | ---: | ---: |\n")
+              summary.write(f"| Lines | {lines_covered} | {lines_valid} | {line_rate:.1f}% |\n")
+              summary.write(f"| Branches | {branches_covered} | {branches_valid} | {branch_rate:.1f}% |\n")
+              summary.write(f"\nCobertura report: `{reports[-1]}`\n")
+          print(f"Coverage report: {reports[-1]}")
+          PY
+
+      - name: Publish test results
+        if: always()
+        uses: dorny/test-reporter@dc3a92680fcc15842eef52e8c4606ea7ce6bd3f3 # v2.1.1
+        with:
+          name: .NET ${{ matrix.name }} test results
+          path: TestResults/${{ matrix.name }}-tests.trx
+          reporter: dotnet-trx
+          fail-on-error: false
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: test-results-${{ matrix.name }}
+          path: TestResults/${{ matrix.name }}-tests.trx
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: coverage-${{ matrix.name }}
+          path: TestResults/coverage.cobertura.*.xml
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 14
+
+  mutation-test:
+    needs: build
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        project:
+          - directory: src/ExternalDnsNamesiloWebhook.Core.Tests
+            artifact: core
+          - directory: src/ExternalDnsNamesiloWebhook.Tests
+            artifact: web
+    uses: ./.github/workflows/mutation-test.yaml
+    with:
+      project: ${{ matrix.project.directory }}
+      artifact-name: mutation-report-${{ matrix.project.artifact }}
+
+  docker-build:
+    needs: build
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.action != 'labeled' ||
+      contains(github.event.pull_request.labels.*.name, 'ci/no-cache')
+    runs-on: external-dns-namesilo-webhook
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Normalize image name
         id: image
@@ -125,7 +321,6 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
-
           branch_scope="external-dns-namesilo-webhook-branch-${REF_NAME}"
           if [[ "${EVENT_NAME}" == "pull_request" ]]; then
             pr_scope="external-dns-namesilo-webhook-pr-${PR_NUMBER}"
@@ -152,7 +347,7 @@ jobs:
             } >> "${GITHUB_OUTPUT}"
           fi
 
-      - name: Build image
+      - name: Build container image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -166,7 +361,7 @@ jobs:
           cache-to: ${{ steps.build-cache.outputs.to }}
           outputs: type=oci,dest=${{ github.workspace }}/external-dns-namesilo-webhook.tar
 
-      - name: Upload OCI image for publish stage
+      - name: Upload OCI image
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: oci-image
@@ -174,7 +369,25 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-      - name: Unpack OCI image for Trivy
+  trivy-scan:
+    needs: docker-build
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.action != 'labeled' ||
+      contains(github.event.pull_request.labels.*.name, 'ci/no-cache')
+    runs-on: external-dns-namesilo-webhook
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Download OCI image
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
+        with:
+          name: oci-image
+          path: .
+
+      - name: Unpack OCI image
         env:
           OCI_ARCHIVE: ${{ github.workspace }}/external-dns-namesilo-webhook.tar
           OCI_LAYOUT: ${{ github.workspace }}/external-dns-namesilo-webhook-oci
@@ -250,94 +463,16 @@ jobs:
             --exit-code 1 \
             trivy-results.json
 
-      - name: Remove Trivy OCI layout
-        if: github.event_name != 'pull_request' && (github.event_name != 'push' || github.ref == 'refs/heads/main')
-        env:
-          OCI_LAYOUT: ${{ github.workspace }}/external-dns-namesilo-webhook-oci
-        shell: bash
-        run: rm -rf -- "${OCI_LAYOUT}"
-
-  test:
-    needs: build
-    if: >-
-      github.event_name != 'pull_request' ||
-      github.event.action != 'labeled' ||
-      contains(github.event.pull_request.labels.*.name, 'ci/no-cache')
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - project: src/ExternalDnsNamesiloWebhook.Tests/ExternalDnsNamesiloWebhook.Tests.csproj
-            name: web
-          - project: src/ExternalDnsNamesiloWebhook.Core.Tests/ExternalDnsNamesiloWebhook.Core.Tests.csproj
-            name: core
-    runs-on: external-dns-namesilo-webhook
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      checks: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        env:
-          DOTNET_INSTALL_DIR: ${{ runner.temp }}/.dotnet
-        with:
-          dotnet-version: "11.0.x"
-
-      - name: Restore
-        run: dotnet restore ExternalDnsNamesiloWebhook.sln
-
-      - name: Download .NET build output
-        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
-        with:
-          name: dotnet-build-output
-          path: src
-
-      - name: Test ${{ matrix.name }}
-        shell: bash
-        run: dotnet test "${{ matrix.project }}" --no-build --no-restore -c Release --verbosity normal --results-directory TestResults -- --report-trx --report-trx-filename "${{ matrix.name }}-tests.trx"
-
-      - name: Publish test results
-        if: always()
-        uses: dorny/test-reporter@dc3a92680fcc15842eef52e8c4606ea7ce6bd3f3 # v2.1.1
-        with:
-          name: .NET ${{ matrix.name }} test results
-          path: TestResults/${{ matrix.name }}-tests.trx
-          reporter: dotnet-trx
-          fail-on-error: false
-
-      - name: Upload test results
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: test-results-${{ matrix.name }}
-          path: TestResults/${{ matrix.name }}-tests.trx
-          if-no-files-found: ignore
-          retention-days: 14
-
-  mutation-test:
-    needs: build
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
-    strategy:
-      fail-fast: false
-      matrix:
-        project:
-          - directory: src/ExternalDnsNamesiloWebhook.Core.Tests
-            artifact: core
-          - directory: src/ExternalDnsNamesiloWebhook.Tests
-            artifact: web
-    uses: ./.github/workflows/mutation-test.yaml
-    with:
-      project: ${{ matrix.project.directory }}
-      artifact-name: mutation-report-${{ matrix.project.artifact }}
-
   publish:
     needs:
-      - build
       - test
+      - mutation-test
+      - trivy-scan
     if: >-
+      always() &&
+      needs.test.result == 'success' &&
+      needs.trivy-scan.result == 'success' &&
+      (needs.mutation-test.result == 'success' || needs.mutation-test.result == 'skipped') &&
       github.event_name != 'pull_request' &&
       (github.event_name != 'push' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) &&
       (github.event.action != 'labeled' || contains(github.event.pull_request.labels.*.name, 'ci/no-cache'))
@@ -347,6 +482,8 @@ jobs:
       contents: read
       packages: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
       - name: Download OCI image
         uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
@@ -370,10 +507,6 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.REGISTRY }}/${{ steps.image.outputs.name }}
-          labels: |
-            org.opencontainers.image.title=external-dns-namesilo-webhook
-            org.opencontainers.image.description=ExternalDNS webhook provider for NameSilo DNS
-            org.opencontainers.image.vendor=T012m3n7oR
           tags: |
             type=sha,format=long
             type=ref,event=tag
