@@ -13,6 +13,7 @@ namespace ExternalDnsNamesiloWebhook.Controllers;
 
 [ApiController]
 [Produces(WebhookMediaTypes.Version1)]
+/// <summary>Handles the ExternalDNS webhook API.</summary>
 public sealed partial class ExternalDnsWebhookController : WebhookControllerBase
 {
     private readonly INamesiloDnsService _dnsService;

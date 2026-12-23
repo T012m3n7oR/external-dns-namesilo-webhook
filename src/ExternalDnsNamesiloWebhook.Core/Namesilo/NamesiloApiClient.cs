@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Net.Http;
 using System.Threading;
@@ -15,6 +15,7 @@ using Microsoft.Extensions.Options;
 
 namespace ExternalDnsNamesiloWebhook.Core.Namesilo;
 
+/// <summary>Calls the NameSilo DNS API.</summary>
 public sealed partial class NamesiloApiClient : INamesiloApiClient
 {
     private readonly IHttpClientFactory _httpClientFactory;

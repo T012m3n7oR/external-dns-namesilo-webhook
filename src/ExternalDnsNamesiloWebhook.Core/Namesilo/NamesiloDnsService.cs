@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -15,6 +15,7 @@ using Microsoft.Extensions.Options;
 
 namespace ExternalDnsNamesiloWebhook.Core.Namesilo;
 
+/// <summary>Maps ExternalDNS endpoints to NameSilo DNS records.</summary>
 public sealed partial class NamesiloDnsService : INamesiloDnsService
 {
     private const string DnsEndpointOwnershipTxtMarker = "external-dns";

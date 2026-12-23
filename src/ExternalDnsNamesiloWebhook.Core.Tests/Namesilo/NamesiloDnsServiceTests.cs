@@ -1,7 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Threading;
-using System.Threading.Tasks;
 using AutoFixture;
 using ExternalDnsNamesiloWebhook.Core.Configuration;
 using ExternalDnsNamesiloWebhook.Core.Constants;
@@ -16,6 +12,10 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using Moq;
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 using Xunit;
 
 namespace ExternalDnsNamesiloWebhook.Tests.Namesilo;

@@ -1,10 +1,11 @@
-﻿using System;
+using System;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace ExternalDnsNamesiloWebhook.Core.Configuration;
 
+/// <summary>Loads and validates NameSilo options after binding.</summary>
 public sealed partial class NamesiloOptionsPostConfigure : IPostConfigureOptions<NamesiloOptions>
 {
     private const string ApiKeyMissingMessage = "NameSilo API key is not configured.";

@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace ExternalDnsNamesiloWebhook.Filters;
 
+/// <summary>Converts NameSilo service exceptions to HTTP responses.</summary>
 public sealed partial class NamesiloServiceExceptionFilter : IExceptionFilter
 {
     private readonly ILogger<NamesiloServiceExceptionFilter> _logger;
