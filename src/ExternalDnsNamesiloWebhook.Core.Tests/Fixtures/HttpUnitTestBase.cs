@@ -12,5 +12,6 @@ public abstract class HttpUnitTestBase<TSut> : UnitTestBase<TSut>, IDisposable
     public void Dispose()
     {
         _mockHttp.Dispose();
+        GC.SuppressFinalize(this);
     }
 }

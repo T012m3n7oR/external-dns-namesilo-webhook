@@ -31,6 +31,10 @@ jobs:
       - name: Restore local tools
         run: dotnet tool restore
 
+      - name: Restore mutation test project
+        working-directory: ${{ inputs.project }}
+        run: dotnet restore
+
       - name: Run Stryker.NET
         id: stryker
         continue-on-error: true

@@ -18,8 +18,11 @@ public static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddNamesiloWebhookCore(this IServiceCollection services, IConfiguration configuration)
     {
-        services.Configure<NamesiloOptions>(configuration.GetSection(NamesiloOptions.SectionName));
+        services.AddOptions<NamesiloOptions>()
+            .Bind(configuration.GetSection(NamesiloOptions.SectionName))
+            .ValidateOnStart();
         services.AddSingleton<IPostConfigureOptions<NamesiloOptions>, NamesiloOptionsPostConfigure>();
+        services.AddSingleton<IValidateOptions<NamesiloOptions>, NamesiloOptionsValidator>();
         services.AddHttpClient(HttpClientNames.NameSilo)
             .ConfigureHttpClient((serviceProvider, client) =>
             {

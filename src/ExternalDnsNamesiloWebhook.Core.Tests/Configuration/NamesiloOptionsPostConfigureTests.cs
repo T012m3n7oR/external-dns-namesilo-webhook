@@ -2,7 +2,6 @@ using AutoFixture;
 using ExternalDnsNamesiloWebhook.Core.Configuration;
 using ExternalDnsNamesiloWebhook.Tests.Fixtures;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Logging.Testing;
 using System;
 using System.Collections.Generic;
 using Xunit;
@@ -12,7 +11,6 @@ namespace ExternalDnsNamesiloWebhook.Tests.Configuration;
 public class NamesiloOptionsPostConfigureTests : UnitTestBase<NamesiloOptionsPostConfigure>
 {
     private readonly Fixture _fixture;
-    private readonly FakeLogger<NamesiloOptionsPostConfigure> _logger = new();
     private IConfiguration _configuration = new ConfigurationBuilder().Build();
 
     public NamesiloOptionsPostConfigureTests()
@@ -48,25 +46,24 @@ public class NamesiloOptionsPostConfigureTests : UnitTestBase<NamesiloOptionsPos
     }
 
     [Fact]
-    public void PostConfigureWhenApiKeyMissingThrowsAndLogsError()
+    public void PostConfigureWhenApiKeyAndRootSecretAreMissingLeavesApiKeyAtDefault()
     {
-        _configuration = CreateConfiguration(new Dictionary<string, string?>(StringComparer.Ordinal));
+        _configuration = CreateConfiguration([]);
         NamesiloOptionsPostConfigure sut = CreateSut();
+        NamesiloOptions options = new();
 
-        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(
-            () => sut.PostConfigure(null, new NamesiloOptions()));
+        sut.PostConfigure(null, options);
 
-        Assert.Equal("NameSilo API key is not configured.", exception.Message);
-        Assert.Contains(_logger.Collector.GetSnapshot(), record => record.Level == Microsoft.Extensions.Logging.LogLevel.Error);
+        Assert.Equal(string.Empty, options.ApiKey);
     }
 
-    private static IConfiguration CreateConfiguration(Dictionary<string, string?> values)
+    protected static IConfiguration CreateConfiguration(IEnumerable<KeyValuePair<string, string?>> values)
     {
         return new ConfigurationBuilder().AddInMemoryCollection(values).Build();
     }
 
     protected override NamesiloOptionsPostConfigure CreateSut()
     {
-        return new NamesiloOptionsPostConfigure(_configuration, _logger);
+        return new NamesiloOptionsPostConfigure(_configuration);
     }
 }

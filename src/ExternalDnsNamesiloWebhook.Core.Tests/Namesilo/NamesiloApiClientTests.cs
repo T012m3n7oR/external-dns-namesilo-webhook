@@ -9,6 +9,7 @@ using Microsoft.Extensions.Http;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
+using RichardSzalay.MockHttp;
 using System;
 using System.Collections.Generic;
 using System.Net;
@@ -320,5 +321,4 @@ public class NamesiloApiClientTests : HttpUnitTestBase<NamesiloApiClient>
 
         return new NamesiloApiClient(_httpClientFactoryMock.Object, options, NullLogger<NamesiloApiClient>.Instance);
     }
-
 }

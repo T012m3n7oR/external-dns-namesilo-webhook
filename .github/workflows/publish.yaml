@@ -35,10 +35,7 @@ on:
         default: false
 
 permissions:
-  checks: write
   contents: read
-  packages: write
-  security-events: write
 
 env:
   REGISTRY: ghcr.io
@@ -49,13 +46,16 @@ concurrency:
   cancel-in-progress: ${{ github.event.action != 'labeled' || contains(github.event.pull_request.labels.*.name, 'ci/no-cache') }}
 
 jobs:
-  build-test-publish:
+  build:
     if: >-
       github.event_name != 'pull_request' ||
       github.event.action != 'labeled' ||
       contains(github.event.pull_request.labels.*.name, 'ci/no-cache')
     runs-on: external-dns-namesilo-webhook
     timeout-minutes: 60
+    permissions:
+      contents: read
+      security-events: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -72,6 +72,20 @@ jobs:
       - name: Check vulnerable NuGet packages
         run: dotnet list ExternalDnsNamesiloWebhook.sln package --vulnerable --include-transitive
 
+      - name: Format
+        run: dotnet format ExternalDnsNamesiloWebhook.sln --verify-no-changes --no-restore
+
+      - name: Build .NET solution
+        run: dotnet build ExternalDnsNamesiloWebhook.sln --no-restore -c Release
+
+      - name: Upload .NET build output
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dotnet-build-output
+          path: src/**/bin/Release/**
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Normalize image name
         id: image
         shell: bash
@@ -83,40 +97,6 @@ jobs:
             exit 1
           fi
           echo "name=$image_name" >> "$GITHUB_OUTPUT"
-
-      - name: Format
-        run: dotnet format ExternalDnsNamesiloWebhook.sln --verify-no-changes
-
-      - name: Build
-        run: dotnet build ExternalDnsNamesiloWebhook.sln --no-restore -c Release
-
-      - name: Test
-        shell: bash
-        run: |
-          set +e
-          dotnet test src/ExternalDnsNamesiloWebhook.Tests/ExternalDnsNamesiloWebhook.Tests.csproj --no-build -c Release --verbosity normal --results-directory TestResults -- --report-trx --report-trx-filename web-tests.trx
-          web_status=$?
-          dotnet test src/ExternalDnsNamesiloWebhook.Core.Tests/ExternalDnsNamesiloWebhook.Core.Tests.csproj --no-build -c Release --verbosity normal --results-directory TestResults -- --report-trx --report-trx-filename core-tests.trx
-          core_status=$?
-          if [[ $web_status -ne 0 || $core_status -ne 0 ]]; then exit 1; fi
-
-      - name: Publish test results
-        if: always()
-        uses: dorny/test-reporter@dc3a92680fcc15842eef52e8c4606ea7ce6bd3f3 # v2.1.1
-        with:
-          name: .NET test results
-          path: TestResults/*.trx
-          reporter: dotnet-trx
-          fail-on-error: false
-
-      - name: Upload test results
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: test-results
-          path: TestResults/*.trx
-          if-no-files-found: ignore
-          retention-days: 14
 
       - name: Extract metadata
         id: meta
@@ -185,6 +165,14 @@ jobs:
           cache-from: ${{ steps.build-cache.outputs.from }}
           cache-to: ${{ steps.build-cache.outputs.to }}
           outputs: type=oci,dest=${{ github.workspace }}/external-dns-namesilo-webhook.tar
+
+      - name: Upload OCI image for publish stage
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: oci-image
+          path: external-dns-namesilo-webhook.tar
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Unpack OCI image for Trivy
         env:
@@ -269,14 +257,135 @@ jobs:
         shell: bash
         run: rm -rf -- "${OCI_LAYOUT}"
 
+  test:
+    needs: build
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.action != 'labeled' ||
+      contains(github.event.pull_request.labels.*.name, 'ci/no-cache')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: src/ExternalDnsNamesiloWebhook.Tests/ExternalDnsNamesiloWebhook.Tests.csproj
+            name: web
+          - project: src/ExternalDnsNamesiloWebhook.Core.Tests/ExternalDnsNamesiloWebhook.Core.Tests.csproj
+            name: core
+    runs-on: external-dns-namesilo-webhook
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      checks: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/.dotnet
+        with:
+          dotnet-version: "11.0.x"
+
+      - name: Restore
+        run: dotnet restore ExternalDnsNamesiloWebhook.sln
+
+      - name: Download .NET build output
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
+        with:
+          name: dotnet-build-output
+          path: src
+
+      - name: Test ${{ matrix.name }}
+        shell: bash
+        run: dotnet test "${{ matrix.project }}" --no-build --no-restore -c Release --verbosity normal --results-directory TestResults -- --report-trx --report-trx-filename "${{ matrix.name }}-tests.trx"
+
+      - name: Publish test results
+        if: always()
+        uses: dorny/test-reporter@dc3a92680fcc15842eef52e8c4606ea7ce6bd3f3 # v2.1.1
+        with:
+          name: .NET ${{ matrix.name }} test results
+          path: TestResults/${{ matrix.name }}-tests.trx
+          reporter: dotnet-trx
+          fail-on-error: false
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: test-results-${{ matrix.name }}
+          path: TestResults/${{ matrix.name }}-tests.trx
+          if-no-files-found: ignore
+          retention-days: 14
+
+  mutation-test:
+    needs: build
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        project:
+          - directory: src/ExternalDnsNamesiloWebhook.Core.Tests
+            artifact: core
+          - directory: src/ExternalDnsNamesiloWebhook.Tests
+            artifact: web
+    uses: ./.github/workflows/mutation-test.yaml
+    with:
+      project: ${{ matrix.project.directory }}
+      artifact-name: mutation-report-${{ matrix.project.artifact }}
+
+  publish:
+    needs:
+      - build
+      - test
+    if: >-
+      github.event_name != 'pull_request' &&
+      (github.event_name != 'push' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) &&
+      (github.event.action != 'labeled' || contains(github.event.pull_request.labels.*.name, 'ci/no-cache'))
+    runs-on: external-dns-namesilo-webhook
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Download OCI image
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
+        with:
+          name: oci-image
+          path: .
+
+      - name: Normalize image name
+        id: image
+        shell: bash
+        run: |
+          set -euo pipefail
+          image_name="${GITHUB_REPOSITORY,,}"
+          if [[ "$image_name" =~ [^a-z0-9./_-] ]]; then
+            echo "Image name contains characters that are invalid in an OCI reference: $image_name" >&2
+            exit 1
+          fi
+          echo "name=$image_name" >> "$GITHUB_OUTPUT"
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.REGISTRY }}/${{ steps.image.outputs.name }}
+          labels: |
+            org.opencontainers.image.title=external-dns-namesilo-webhook
+            org.opencontainers.image.description=ExternalDNS webhook provider for NameSilo DNS
+            org.opencontainers.image.vendor=T012m3n7oR
+          tags: |
+            type=sha,format=long
+            type=ref,event=tag
+            type=raw,value=main,enable=${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+            type=raw,value=latest,enable=${{ github.event_name != 'pull_request' && (github.event_name == 'schedule' || github.ref == 'refs/heads/main') }}
+
       - name: Install regctl
-        if: github.event_name != 'pull_request' && (github.event_name != 'push' || github.ref == 'refs/heads/main')
         uses: regclient/actions/regctl-installer@dd58ad94f76adb73d8ac1bf75ed25f01545d5b32 # v0.2.0
         with:
           release: v0.11.5
 
       - name: Log in regctl to GHCR
-        if: github.event_name != 'pull_request' && (github.event_name != 'push' || github.ref == 'refs/heads/main')
         uses: regclient/actions/regctl-login@dd58ad94f76adb73d8ac1bf75ed25f01545d5b32 # v0.2.0
         with:
           registry: ${{ env.REGISTRY }}
@@ -284,7 +393,6 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Publish image tags
-        if: github.event_name != 'pull_request' && (github.event_name != 'push' || github.ref == 'refs/heads/main')
         env:
           OCI_ARCHIVE: ${{ github.workspace }}/external-dns-namesilo-webhook.tar
           REGCTL_LAYOUT: ${{ github.workspace }}/external-dns-namesilo-webhook-regctl-oci
@@ -299,18 +407,3 @@ jobs:
             [[ -z "${tag}" ]] && continue
             regctl image copy --referrers "${source_ref}" "${tag}"
           done <<< "${RELEASE_TAGS}"
-
-  mutation-test:
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
-    strategy:
-      fail-fast: false
-      matrix:
-        project:
-          - directory: src/ExternalDnsNamesiloWebhook.Core.Tests
-            artifact: core
-          - directory: src/ExternalDnsNamesiloWebhook.Tests
-            artifact: web
-    uses: ./.github/workflows/mutation-test.yaml
-    with:
-      project: ${{ matrix.project.directory }}
-      artifact-name: mutation-report-${{ matrix.project.artifact }}
