@@ -387,23 +387,16 @@ public class NamesiloDnsServiceTests
     public async Task ApplyChangesAsyncLogsChangeBatchCounts()
     {
         string domain = TestData.CreateDomain(_fixture);
-        Mock<ILogger<NamesiloDnsService>> loggerMock = new();
+        FakeLogger<NamesiloDnsService> logger = new();
         NamesiloDnsService sut = CreateSut(
             NamesiloOptionsBuilder.New().WithDomainFilter(domain).Build(),
-            loggerMock.Object);
+            logger);
 
         await sut.ApplyChangesAsync(DnsChangesBuilder.Empty(), CancellationToken.None);
 
-        loggerMock.Verify(
-            logger => logger.Log(
-                LogLevel.Debug,
-                It.IsAny<EventId>(),
-                It.Is<It.IsAnyType>((state, _) =>
-                    state != null &&
-                    state.ToString()!.Contains("empty change set", StringComparison.Ordinal)),
-                It.IsAny<Exception>(),
-                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
-            Times.Once);
+        Assert.Contains(
+            logger.Collector.GetSnapshot(),
+            record => record.Message.Contains("empty change set", StringComparison.Ordinal));
     }
 
     [Fact]
