@@ -1,11 +1,28 @@
-name: Publish
+name: CI
 
 on:
-  workflow_run:
-    workflows:
-      - Gitleaks
+  pull_request:
     types:
-      - completed
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
+      - labeled
+  push:
+    branches:
+      - main
+      - 'renovate/**'
+    tags:
+      - 'v*'
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      no_cache:
+        description: Force a full container rebuild
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -16,18 +33,36 @@ env:
   NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.workflow_run.id }}
-  cancel-in-progress: false
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  gitleaks:
+    runs-on: external-dns-namesilo-webhook
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      pull-requests: write
+      security-events: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Scan for secrets
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   restore:
-    if: github.event.workflow_run.conclusion == 'success'
     runs-on: external-dns-namesilo-webhook
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Setup .NET
@@ -64,7 +99,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Setup .NET
@@ -86,9 +121,6 @@ jobs:
 
       - name: Check vulnerable NuGet packages
         run: dotnet list ExternalDnsNamesiloWebhook.sln package --vulnerable --include-transitive
-
-      - name: Format
-        run: dotnet format ExternalDnsNamesiloWebhook.sln --verify-no-changes --no-restore
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@107d1bed955603d0450c957e04541fd3660ec063 # v3
@@ -130,7 +162,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Setup .NET
@@ -225,9 +257,9 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  mutation-test:
+  mutation_test:
     needs: build
-    if: github.event.workflow_run.event == 'pull_request' || github.event.workflow_run.head_branch == 'main'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     strategy:
       fail-fast: false
       matrix:
@@ -241,17 +273,16 @@ jobs:
       project: ${{ matrix.project.directory }}
       artifact-name: mutation-report-${{ matrix.project.artifact }}
 
-  docker-build:
+  docker_build:
     needs:
       - build
       - test
-      - mutation-test
+      - mutation_test
     if: >-
       always() &&
       needs.build.result == 'success' &&
       needs.test.result == 'success' &&
-      (needs.mutation-test.result == 'success' || needs.mutation-test.result == 'skipped') &&
-      github.event.workflow_run.conclusion == 'success'
+      (needs.mutation_test.result == 'success' || needs.mutation_test.result == 'skipped')
     runs-on: external-dns-namesilo-webhook
     timeout-minutes: 60
     permissions:
@@ -260,21 +291,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
-
-      - name: Download Gitleaks workflow settings
-        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
-        with:
-          name: gitleaks-context
-          run-id: ${{ github.event.workflow_run.id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          repository: ${{ github.repository }}
-
-      - name: Read workflow settings
-        id: settings
-        shell: bash
-        run: echo "no_cache=$(cat gitleaks-context.txt)" >> "$GITHUB_OUTPUT"
 
       - name: Normalize image name
         id: image
@@ -298,10 +316,10 @@ jobs:
             org.opencontainers.image.description=ExternalDNS webhook provider for NameSilo DNS
             org.opencontainers.image.vendor=T012m3n7oR
           tags: |
-            type=raw,value=sha-${{ github.event.workflow_run.head_sha }}
-            type=raw,value=${{ github.event.workflow_run.head_branch }},enable=${{ github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'v') }}
-            type=raw,value=main,enable=${{ github.event.workflow_run.event != 'pull_request' && github.event.workflow_run.head_branch == 'main' }}
-            type=raw,value=latest,enable=${{ github.event.workflow_run.event == 'schedule' || (github.event.workflow_run.event != 'pull_request' && github.event.workflow_run.head_branch == 'main') }}
+            type=raw,value=sha-${{ github.sha }}
+            type=raw,value=${{ github.ref_name }},enable=${{ github.event_name == 'push' && startsWith(github.ref_name, 'v') }}
+            type=raw,value=main,enable=${{ github.event_name != 'pull_request' && github.ref_name == 'main' }}
+            type=raw,value=latest,enable=${{ github.event_name == 'schedule' || (github.event_name != 'pull_request' && github.ref_name == 'main') }}
 
       - name: Set up remote BuildKit
         uses: ./.github/actions/setup-remote-buildx
@@ -310,9 +328,9 @@ jobs:
         id: build-cache
         shell: bash
         env:
-          EVENT_NAME: ${{ github.event.workflow_run.event }}
-          REF_NAME: ${{ github.event.workflow_run.head_branch }}
-          PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.head_ref || github.ref_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
           branch_scope="external-dns-namesilo-webhook-branch-${REF_NAME}"
@@ -347,7 +365,7 @@ jobs:
           context: .
           push: false
           pull: true
-          no-cache: ${{ steps.settings.outputs.no_cache == 'true' || github.event.workflow_run.event == 'schedule' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main') }}
+          no-cache: ${{ inputs.no_cache || contains(github.event.pull_request.labels.*.name, 'ci/no-cache') || github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           sbom: true
@@ -363,8 +381,8 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  trivy-scan:
-    needs: docker-build
+  trivy_scan:
+    needs: docker_build
     runs-on: external-dns-namesilo-webhook
     timeout-minutes: 30
     permissions:
@@ -380,7 +398,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Unpack OCI image
@@ -429,7 +447,7 @@ jobs:
       - name: Upload Trivy SARIF to code scanning
         if: >-
           always() && hashFiles('trivy-results.sarif') != '' &&
-          (github.event.workflow_run.event != 'pull_request' || github.event.workflow_run.pull_requests[0].head.repo.full_name == github.repository)
+          (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
         uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063 # v3
         with:
           sarif_file: trivy-results.sarif
@@ -461,16 +479,36 @@ jobs:
 
   publish:
     needs:
+      - gitleaks
+      - build
       - test
-      - mutation-test
-      - trivy-scan
+      - mutation_test
+      - docker_build
+      - trivy_scan
+      - format
+      - format_javascript
+      - format_json
+      - format_python
+      - format_shell
+      - format_yaml
+      - validate_renovate
     if: >-
       always() &&
+      needs.gitleaks.result == 'success' &&
+      needs.build.result == 'success' &&
       needs.test.result == 'success' &&
-      needs.trivy-scan.result == 'success' &&
-      (needs.mutation-test.result == 'success' || needs.mutation-test.result == 'skipped') &&
-      github.event.workflow_run.event != 'pull_request' &&
-      (github.event.workflow_run.event == 'schedule' || github.event.workflow_run.head_branch == 'main' || (github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'v')))
+      needs.docker_build.result == 'success' &&
+      needs.trivy_scan.result == 'success' &&
+      (needs.mutation_test.result == 'success' || needs.mutation_test.result == 'skipped') &&
+      needs.format.result == 'success' &&
+      needs.format_javascript.result == 'success' &&
+      needs.format_json.result == 'success' &&
+      needs.format_python.result == 'success' &&
+      needs.format_shell.result == 'success' &&
+      needs.format_yaml.result == 'success' &&
+      needs.validate_renovate.result == 'success' &&
+      github.event_name != 'pull_request' &&
+      (github.event_name == 'schedule' || github.ref == 'refs/heads/main' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')))
     runs-on: external-dns-namesilo-webhook
     timeout-minutes: 30
     permissions:
@@ -479,7 +517,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.sha }}
 
       - name: Download OCI image
         uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
@@ -505,10 +543,10 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ steps.image.outputs.name }}
           tags: |
-            type=raw,value=sha-${{ github.event.workflow_run.head_sha }}
-            type=raw,value=${{ github.event.workflow_run.head_branch }},enable=${{ github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'v') }}
-            type=raw,value=main,enable=${{ github.event.workflow_run.event != 'pull_request' && github.event.workflow_run.head_branch == 'main' }}
-            type=raw,value=latest,enable=${{ github.event.workflow_run.event == 'schedule' || (github.event.workflow_run.event != 'pull_request' && github.event.workflow_run.head_branch == 'main') }}
+            type=raw,value=sha-${{ github.sha }}
+            type=raw,value=${{ github.ref_name }},enable=${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+            type=raw,value=main,enable=${{ github.ref == 'refs/heads/main' }}
+            type=raw,value=latest,enable=${{ github.event_name == 'schedule' || github.ref == 'refs/heads/main' }}
 
       - name: Install regctl
         uses: regclient/actions/regctl-installer@dd58ad94f76adb73d8ac1bf75ed25f01545d5b32 # v0.2.0
@@ -537,3 +575,24 @@ jobs:
             [[ -z "${tag}" ]] && continue
             regctl image copy --referrers "${source_ref}" "${tag}"
           done <<< "${RELEASE_TAGS}"
+
+  format:
+    uses: ./.github/workflows/format.yaml
+
+  format_javascript:
+    uses: ./.github/workflows/format-javascript.yaml
+
+  format_json:
+    uses: ./.github/workflows/format-json.yaml
+
+  format_python:
+    uses: ./.github/workflows/format-python.yaml
+
+  format_shell:
+    uses: ./.github/workflows/format-shell.yaml
+
+  format_yaml:
+    uses: ./.github/workflows/format-yaml.yaml
+
+  validate_renovate:
+    uses: ./.github/workflows/validate-renovate.yaml
