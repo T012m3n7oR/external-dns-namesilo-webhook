@@ -60,7 +60,7 @@ jobs:
         env:
           DOTNET_INSTALL_DIR: ${{ runner.temp }}/.dotnet
         with:
-          dotnet-version: "11.0.x"
+          global-json-file: global.json
 
       - name: Restore
         run: dotnet restore ExternalDnsNamesiloWebhook.sln
