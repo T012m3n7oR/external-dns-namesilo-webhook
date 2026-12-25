@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/dotnet/sdk:10.0-noble@sha256:5545bf4f5f5188257bfb050ddc66001bb2307f92d198d637108ffd9e397ec644 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0-resolute@sha256:d50f6bd1a60bcc7a16eb0ea542e5663a7ddba5308a35f106c53e5c4465873831 AS build
 WORKDIR /src
 
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
@@ -22,7 +22,7 @@ RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked \
     /p:NuGetAudit=false \
     /p:RunAnalyzers=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble@sha256:e83845da0084bbd5e7ec2caf16a003804bfe8758096e83bb6490e3b4081f432b AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0-resolute@sha256:7307feb1b08419ff3d001b9f0280fbc090f5ec31f8de3caddac5b460e9e284a9 AS runtime
 WORKDIR /app
 
 ARG DEBIAN_FRONTEND=noninteractive

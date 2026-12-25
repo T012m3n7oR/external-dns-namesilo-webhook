@@ -50,7 +50,7 @@ public class NamesiloOptionsPostConfigureTests
     [Fact]
     public void PostConfigure_WhenApiKeyMissing_ThrowsAndLogsError()
     {
-        IConfiguration configuration = CreateConfiguration([]);
+        IConfiguration configuration = CreateConfiguration(new Dictionary<string, string?>(StringComparer.Ordinal));
         Mock<ILogger<NamesiloOptionsPostConfigure>> loggerMock = new();
         NamesiloOptionsPostConfigure sut = new(configuration, loggerMock.Object);
 
