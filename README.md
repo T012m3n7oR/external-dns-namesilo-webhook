@@ -48,12 +48,14 @@ external-dns-namesilo-webhook/
         Models/                           # NameSilo API JSON wire types
       Webhook/                            # ExternalDNS webhook models
     ExternalDnsNamesiloWebhook.Tests/
+      Compliance/                         # Host and DI integration tests
+      Fixtures/
+      Webhook/
+    ExternalDnsNamesiloWebhook.Core.Tests/
       Configuration/
-      Constants/
-      Fixtures/                           # TestData, options/changes builders
+      Fixtures/                           # Core test data and builders
       Logging/
       Namesilo/
-      Webhook/
   Dockerfile
   .github/workflows/publish.yaml
 ```

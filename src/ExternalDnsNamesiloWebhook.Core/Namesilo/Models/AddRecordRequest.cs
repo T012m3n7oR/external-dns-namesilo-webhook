@@ -21,7 +21,9 @@ public sealed class AddRecordRequest : INamesiloApiRequest
         return new Dictionary<string, string>(System.StringComparer.Ordinal)
         {
             ["domain"] = Domain,
-            ["rrtype"] = RecordType.ToString(),
+            ["rrtype"] = RecordType == DnsRecordType.ReverseDns
+                ? "PTR"
+                : RecordType.ToString().ToUpperInvariant(),
             ["rrhost"] = RecordHost,
             ["rrvalue"] = RecordValue,
             ["rrttl"] = Ttl.ToString(CultureInfo.InvariantCulture),

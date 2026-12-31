@@ -18,8 +18,11 @@ public static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddNamesiloWebhookCore(this IServiceCollection services, IConfiguration configuration)
     {
-        services.Configure<NamesiloOptions>(configuration.GetSection(NamesiloOptions.SectionName));
+        services.AddOptions<NamesiloOptions>()
+            .Bind(configuration.GetSection(NamesiloOptions.SectionName))
+            .ValidateOnStart();
         services.AddSingleton<IPostConfigureOptions<NamesiloOptions>, NamesiloOptionsPostConfigure>();
+        services.AddSingleton<IValidateOptions<NamesiloOptions>, NamesiloOptionsValidator>();
         services.AddHttpClient(HttpClientNames.NameSilo)
             .ConfigureHttpClient((serviceProvider, client) =>
             {
@@ -48,7 +51,7 @@ public static class ServiceCollectionExtensions
             StringComparison.Ordinal) == true;
     }
 
-    private static IAsyncPolicy<HttpResponseMessage> CreateListRecordsRetryPolicy()
+    private static Polly.Retry.AsyncRetryPolicy<HttpResponseMessage> CreateListRecordsRetryPolicy()
     {
         return HttpPolicyExtensions
             .HandleTransientHttpError()

@@ -1,23 +1,7 @@
 name: Shell format
 
 on:
-  pull_request:
-    paths:
-      - "**/*.sh"
-      - ".gitattributes"
-      - ".github/workflows/format-shell.yaml"
-  push:
-    branches:
-      - main
-      - 'renovate/**'
-    paths:
-      - "**/*.sh"
-      - ".gitattributes"
-      - ".github/workflows/format-shell.yaml"
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && github.run_id) || github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  workflow_call:
 
 permissions:
   contents: read
@@ -29,6 +13,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
 
       - name: Install shfmt
         env:

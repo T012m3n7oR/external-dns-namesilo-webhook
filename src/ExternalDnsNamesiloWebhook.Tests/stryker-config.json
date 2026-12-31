@@ -1,0 +1,16 @@
+{
+  "stryker-config": {
+    "project": "ExternalDnsNamesiloWebhook.csproj",
+    "test-runner": "mtp",
+    "reporters": [
+      "html",
+      "json",
+      "progress"
+    ],
+    "thresholds": {
+      "high": 80,
+      "low": 60,
+      "break": 60
+    }
+  }
+}

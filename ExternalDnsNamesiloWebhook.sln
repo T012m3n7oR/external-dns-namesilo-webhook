@@ -11,6 +11,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ExternalDnsNamesiloWebhook"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ExternalDnsNamesiloWebhook.Tests", "src\ExternalDnsNamesiloWebhook.Tests\ExternalDnsNamesiloWebhook.Tests.csproj", "{CA8BF27A-36FE-4197-B012-95287BF3F8CE}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ExternalDnsNamesiloWebhook.Core.Tests", "src\ExternalDnsNamesiloWebhook.Core.Tests\ExternalDnsNamesiloWebhook.Core.Tests.csproj", "{9F6E72B1-8850-4CB8-9CF3-F9135AB4A401}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -21,6 +23,18 @@ Global
 		Release|x86 = Release|x86
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{9F6E72B1-8850-4CB8-9CF3-F9135AB4A401}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9F6E72B1-8850-4CB8-9CF3-F9135AB4A401}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9F6E72B1-8850-4CB8-9CF3-F9135AB4A401}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{9F6E72B1-8850-4CB8-9CF3-F9135AB4A401}.Debug|x64.Build.0 = Debug|Any CPU
+		{9F6E72B1-8850-4CB8-9CF3-F9135AB4A401}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{9F6E72B1-8850-4CB8-9CF3-F9135AB4A401}.Debug|x86.Build.0 = Debug|Any CPU
+		{9F6E72B1-8850-4CB8-9CF3-F9135AB4A401}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9F6E72B1-8850-4CB8-9CF3-F9135AB4A401}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9F6E72B1-8850-4CB8-9CF3-F9135AB4A401}.Release|x64.ActiveCfg = Release|Any CPU
+		{9F6E72B1-8850-4CB8-9CF3-F9135AB4A401}.Release|x64.Build.0 = Release|Any CPU
+		{9F6E72B1-8850-4CB8-9CF3-F9135AB4A401}.Release|x86.ActiveCfg = Release|Any CPU
+		{9F6E72B1-8850-4CB8-9CF3-F9135AB4A401}.Release|x86.Build.0 = Release|Any CPU
 		{EC5BDC85-E416-4CC2-9E17-7DC5FEC7D2E5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{EC5BDC85-E416-4CC2-9E17-7DC5FEC7D2E5}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{EC5BDC85-E416-4CC2-9E17-7DC5FEC7D2E5}.Debug|x64.ActiveCfg = Debug|Any CPU
@@ -62,6 +76,7 @@ Global
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
+		{9F6E72B1-8850-4CB8-9CF3-F9135AB4A401} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{EC5BDC85-E416-4CC2-9E17-7DC5FEC7D2E5} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{B584AA01-6721-46A3-A53F-B8C18154F09F} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{CA8BF27A-36FE-4197-B012-95287BF3F8CE} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}

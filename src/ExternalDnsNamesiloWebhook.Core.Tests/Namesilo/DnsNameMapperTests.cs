@@ -1,0 +1,187 @@
+using AutoFixture;
+using ExternalDnsNamesiloWebhook.Core.Constants;
+using ExternalDnsNamesiloWebhook.Core.Enums;
+using ExternalDnsNamesiloWebhook.Core.Namesilo;
+using ExternalDnsNamesiloWebhook.Tests.Fixtures;
+using Xunit;
+
+namespace ExternalDnsNamesiloWebhook.Tests.Namesilo;
+
+public class DnsNameMapperTests
+{
+    private readonly Fixture _fixture;
+
+    public DnsNameMapperTests()
+    {
+        _fixture = new Fixture();
+    }
+
+    [Fact]
+    public void ToRecordHostApexReturnsAt()
+    {
+        string domain = TestData.CreateDomain(_fixture);
+
+        string host = DnsNameMapper.ToRecordHost(domain, domain);
+
+        Assert.Equal(NamesiloDns.ApexRecordHost, host);
+    }
+
+    [Fact]
+    public void ToRecordHostSubdomainReturnsRelativeHost()
+    {
+        string domain = TestData.CreateDomain(_fixture);
+        string label = TestData.CreateDomainLabel(_fixture);
+        string dnsName = label + "." + domain;
+
+        string host = DnsNameMapper.ToRecordHost(domain, dnsName);
+
+        Assert.Equal(label, host);
+    }
+
+    [Fact]
+    public void ToDnsNameApexHostReturnsDomain()
+    {
+        string domain = TestData.CreateDomain(_fixture);
+
+        string dnsName = DnsNameMapper.ToDnsName(domain, NamesiloDns.ApexRecordHost);
+
+        Assert.Equal(domain, dnsName);
+    }
+
+    [Fact]
+    public void FindDomainForDnsNamePrefersLongestMatch()
+    {
+        string parent = TestData.CreateDomain(_fixture);
+        string child = TestData.CreateDomainLabel(_fixture) + "." + parent;
+        string dnsName = TestData.CreateDomainLabel(_fixture) + "." + child;
+
+        string? domain = DnsNameMapper.FindDomainForDnsName(dnsName, [parent, child]);
+
+        Assert.Equal(child, domain);
+    }
+
+    [Fact]
+    public void NormalizeDnsNameTrimsTrailingDot()
+    {
+        string domain = TestData.CreateDomain(_fixture);
+
+        Assert.Equal(domain, DnsNameMapper.NormalizeDnsName(domain + "."));
+    }
+
+    [Fact]
+    public void ToDnsNameRelativeHostAppendsDomain()
+    {
+        string domain = TestData.CreateDomain(_fixture);
+        string label = TestData.CreateDomainLabel(_fixture);
+
+        string dnsName = DnsNameMapper.ToDnsName(domain, label);
+
+        Assert.Equal(label + "." + domain, dnsName);
+    }
+
+    [Fact]
+    public void ToDnsNameMultiLabelRelativeHostAppendsDomain()
+    {
+        string domain = TestData.CreateDomain(_fixture);
+        string nestedHost = TestData.CreateDomainLabel(_fixture) + "." + TestData.CreateDomainLabel(_fixture);
+
+        string dnsName = DnsNameMapper.ToDnsName(domain, nestedHost);
+
+        Assert.Equal(nestedHost + "." + domain, dnsName);
+    }
+
+    [Fact]
+    public void ToDnsNameFqdnHostUnderDomainReturnsNormalizedFqdn()
+    {
+        string domain = TestData.CreateDomain(_fixture);
+        string nestedHost = TestData.CreateDomainLabel(_fixture) + "." + TestData.CreateDomainLabel(_fixture);
+        string fqdn = nestedHost + "." + domain;
+
+        string dnsName = DnsNameMapper.ToDnsName(domain, fqdn);
+
+        Assert.Equal(fqdn, dnsName);
+    }
+
+    [Fact]
+    public void DomainFilterMatchesSubdomainOfConfiguredDomainReturnsTrue()
+    {
+        string configured = TestData.CreateDomain(_fixture);
+        string dnsName = TestData.CreateSubdomain(_fixture, configured);
+
+        Assert.True(DnsNameMapper.DomainFilterMatches(dnsName, [configured]));
+    }
+
+    [Fact]
+    public void DomainFilterMatchesUnrelatedDomainReturnsFalse()
+    {
+        string configured = TestData.CreateDomain(_fixture);
+        string dnsName = TestData.CreateDomain(_fixture);
+
+        Assert.False(DnsNameMapper.DomainFilterMatches(dnsName, [configured]));
+    }
+
+    [Theory]
+    [InlineData(DnsRecordType.Unknown, false)]
+    [InlineData(DnsRecordType.A, true)]
+    [InlineData(DnsRecordType.AAAA, true)]
+    [InlineData(DnsRecordType.CNAME, true)]
+    [InlineData(DnsRecordType.TXT, true)]
+    [InlineData(DnsRecordType.MX, true)]
+    [InlineData(DnsRecordType.NS, true)]
+    [InlineData(DnsRecordType.SRV, true)]
+    [InlineData(DnsRecordType.CAA, false)]
+    [InlineData(DnsRecordType.ReverseDns, false)]
+    [InlineData(DnsRecordType.SOA, false)]
+    public void IsSupportedRecordTypeReturnsExpected(DnsRecordType recordType, bool expected)
+    {
+        Assert.Equal(expected, DnsNameMapper.IsSupportedRecordType(recordType));
+    }
+
+    [Fact]
+    public void PrimaryTargetThrowsWhenTargetsEmpty()
+    {
+        Assert.Throws<NamesiloServiceException>(() => DnsNameMapper.PrimaryTarget([]));
+    }
+
+    [Fact]
+    public void ToRecordHostThrowsWhenDnsNameOutsideDomain()
+    {
+        string domain = TestData.CreateDomain(_fixture);
+        string otherDomain = TestData.CreateDomain(_fixture);
+
+        Assert.Throws<NamesiloServiceException>(() => DnsNameMapper.ToRecordHost(domain, otherDomain));
+    }
+
+    [Fact]
+    public void NormalizeRecordHostApexFqdnReturnsAt()
+    {
+        string domain = TestData.CreateDomain(_fixture);
+
+        string host = DnsNameMapper.NormalizeRecordHost(domain, domain);
+
+        Assert.Equal(NamesiloDns.ApexRecordHost, host);
+    }
+
+    [Fact]
+    public void NormalizeRecordHostSubdomainFqdnReturnsRelativeHost()
+    {
+        string domain = TestData.CreateDomain(_fixture);
+        string label = TestData.CreateDomainLabel(_fixture);
+        string fqdn = label + "." + domain;
+
+        string host = DnsNameMapper.NormalizeRecordHost(domain, fqdn);
+
+        Assert.Equal(label, host);
+    }
+
+    [Fact]
+    public void NormalizeRecordHostRelativeHostReturnsUnchanged()
+    {
+        string domain = TestData.CreateDomain(_fixture);
+        string label = TestData.CreateDomainLabel(_fixture);
+
+        string host = DnsNameMapper.NormalizeRecordHost(domain, label);
+
+        Assert.Equal(label, host);
+    }
+}
