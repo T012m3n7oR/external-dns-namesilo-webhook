@@ -389,17 +389,17 @@ jobs:
       contents: read
       security-events: write
     steps:
-      - name: Download OCI image
-        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
-        with:
-          name: oci-image
-          path: .
-
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+
+      - name: Download OCI image
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
+        with:
+          name: oci-image
+          path: .
 
       - name: Unpack OCI image
         env:
